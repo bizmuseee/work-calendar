@@ -139,7 +139,7 @@ const today=key(new Date());
 let sel=today;
 const hm=location.hash.match(/^#d(\d{4})(\d\d)(\d\d)$/);if(hm)sel=hm[1]+'-'+hm[2]+'-'+hm[3];
 let view=parse(sel);view.setDate(1);
-let q='',type='leave',drafts={},mode='wait',art=null,armed=null,editing=null,smode='day',bedit=null,bpre=null,bcal='s',bcache={},dl=true,instEv=null,xrange='month',restore=null;
+let q='',type='leave',drafts={},mode='wait',art=null,armed=null,editing=null,smode='day',bedit=null,bpre=null,bcal='s',bcache={},bsort=lsGet('workcal-bsort')==='name'?'name':'next',dl=true,instEv=null,xrange='month',restore=null;
 const REL=['동료','친구','가족','기타'];
 function bDates(b,y){if(b.cal!=='l'){let d=b.d;if(b.m===2&&d===29&&new Date(y,1,29).getMonth()!==1)d=28;return[y+'-'+pad(b.m)+'-'+pad(d)]}return[y-1,y].map(l=>lunToSol(l,b.m,b.d)).filter(k=>k&&k.startsWith(y+'-'))}
 function bmap(y){if(!bcache[y]){const m={};for(const b of S.bdays)for(const k of bDates(b,y))(m[k]=m[k]||[]).push(b);bcache[y]=m}return bcache[y]}
@@ -221,8 +221,8 @@ function renderSide(){
 }
 function renderBd(){const side=$('#side'),E=S.bdays.find(b=>b.id===bedit)||null;if(!E)bedit=null;
  const v=E||{name:'',rel:0,cal:bpre?bpre.cal:'s',m:bpre?bpre.m:parse(sel).getMonth()+1,d:bpre?bpre.d:parse(sel).getDate(),memo:''};bcal=v.cal;
- const list=S.bdays.map(b=>({b,k:bNext(b)})).sort((a,b)=>(a.k||'9').localeCompare(b.k||'9'));
- side.innerHTML=`<div class="row" style="margin:0 0 10px"><button class="btn sm" id="bdclose">← 달력으로</button></div><h2>생일 목록</h2><p class="sub">${S.bdays.length}명 · 다가오는 순서</p>
+ const list=S.bdays.map(b=>({b,k:bNext(b)})).sort(bsort==='name'?(a,b)=>a.b.name.localeCompare(b.b.name,'ko')||(a.k||'9').localeCompare(b.k||'9'):(a,b)=>(a.k||'9').localeCompare(b.k||'9')||a.b.name.localeCompare(b.b.name,'ko'));
+ side.innerHTML=`<div class="row" style="margin:0 0 10px"><button class="btn sm" id="bdclose">← 달력으로</button></div><h2>생일 목록</h2><p class="sub">${S.bdays.length}명</p><div class="types" role="radiogroup" aria-label="정렬" style="margin-bottom:6px">${[['next','다가오는 순'],['name','이름순 (ㄱㄴㄷ)']].map(([k,n])=>`<label><input type="radio" name="bsort" value="${k}" ${bsort===k?'checked':''}><span>${n}</span></label>`).join('')}</div>
  ${list.length?list.map(({b,k})=>{const n=k?dday(k):null;return `<div class="ev"><i style="background:#e0457b"></i><div><div class="t">${esc(b.name)} <span class="m">· ${REL[b.rel]||'기타'}</span></div><div class="m">${bLabel(b)}${k?' → '+short(k)+(n===0?' · 오늘!':' · D-'+n):' · 변환 범위 밖'}${b.memo?'\n'+esc(b.memo):''}</div></div><button class="btn sm" data-bedit="${b.id}">수정</button><button class="btn sm" data-bdel="${b.id}" style="margin-left:0">${armed===b.id?'정말 삭제':'삭제'}</button></div>`}).join(''):'<p class="empty">아직 등록한 생일이 없어요.</p>'}
  <h3 id="bfh">${E?'생일 수정':'생일 추가'}</h3><form class="add" id="bform">
  <label class="full">이름<input id="bn" maxlength="30" required value="${esc(v.name)}" placeholder="예) 김민지 주무관"></label>
@@ -363,6 +363,7 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(t.id==='ds'){const de=$('#de');if(de.value<t.value)de.value=t.value}
  else if(t.name==='xr'){xrange=t.value}
  else if(t.id==='rstext'){const v=t.value.trim();if(v)readBackup(v);else{restore=null;showRestore()}}
+ else if(t.name==='bsort'){bsort=t.value;lsSet('workcal-bsort',bsort);renderSide()}
  else if(t.name==='bcal'){bcal=t.value;const sd=$('#bdd'),cur=+sd.value;sd.innerHTML=dayOpts(bcal,Math.min(cur,bcal==='l'?30:31))}
  else if(t.id==='hs'){const he=$('#he');if(he.value<t.value)he.value=t.value}
 });
