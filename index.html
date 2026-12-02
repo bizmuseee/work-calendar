@@ -101,6 +101,8 @@ const CK='workcal-cfg',SK='workcal-cache',DK='workcal-dirty';
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 function norm(d){const o=Object.assign({v:1,total:15,logs:{},events:[],hols:{},work:{},bdays:[],updatedAt:0},d||{});for(const k of['logs','hols','work'])if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]={};for(const k of['events','bdays'])if(!Array.isArray(o[k]))o[k]=[];for(const e of o.events)if(!TY[e.type])e.type='etc';return o}
 let cfg=null;try{cfg=JSON.parse(lsGet(CK)||'null')}catch(e){}
+let preUrl='';{const m=location.hash.match(/^#connect=(.+)$/);if(m){try{const u=decodeURIComponent(m[1]);if(/^https:\/\/script\.google(usercontent)?\.com\//.test(u))preUrl=u}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
+const joinLink=()=>location.origin+location.pathname+'#connect='+encodeURIComponent(cfg.url);
 let dirty=lsGet(DK)==='1';
 const BK='workcal-base';let base=null;try{base=JSON.parse(lsGet(BK)||'null')}catch(e){}
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -206,11 +208,12 @@ const dayOpts=(cal,d)=>Array.from({length:cal==='l'?30:31},(_,i)=>`<option ${i+1
 function renderSet(){
  $('#side').innerHTML=`<div class="row" style="margin:0 0 10px"><button class="btn sm" id="bdclose">← 달력으로</button></div><h2>구글 시트 연결</h2>
  <p class="sub">${cfg?'연결됨 — 기록이 구글 시트에 저장되고 다른 기기와 맞춰져요.':'아직 연결 안 됨 — 지금은 이 기기에만 저장돼요.'}</p>
- <form class="add" id="cform"><label class="full">Apps Script 웹 앱 주소<input id="curl" required inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(cfg?cfg.url:'')}"></label>
+ <form class="add" id="cform"><label class="full">Apps Script 웹 앱 주소<input id="curl" required inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(preUrl&&(!cfg||cfg.url!==preUrl)?preUrl:cfg?cfg.url:'')}"></label>
  <label class="full">비밀번호<input id="ckey" type="password" required autocomplete="current-password" value="${esc(cfg?cfg.key:'')}"></label>
  <button class="btn pri full" type="submit">연결 테스트 후 저장</button></form>
- <div id="cmsg" class="sub" style="margin-top:10px"></div>
+ <div id="cmsg" class="sub" style="margin-top:10px">${preUrl&&(!cfg||cfg.url!==preUrl)?'연결 링크로 주소를 채웠어요. 비밀번호만 넣고 연결하세요.':''}</div>
  ${cfg?'<div class="row"><button class="btn sm" id="csync">지금 동기화</button><button class="btn sm" id="coff">연결 끊기</button></div>':'<div class="row"><button class="btn sm" id="bdclose2">나중에 하기</button></div>'}
+ ${cfg?`<h3>다른 기기 연결</h3><p class="sub">이 링크를 다른 기기에서 열면 주소가 자동으로 채워져요. 비밀번호는 들어 있지 않으니 그 기기에서 직접 넣어 주세요.</p><div class="row"><button class="btn" id="jcopy">연결 링크 복사</button>${navigator.share?'<button class="btn" id="jshare">공유하기</button>':''}</div>`:''}
  <h3>도움말</h3><p class="sub">주소와 비밀번호는 이 기기에만 보관돼요. 기기마다 한 번씩 입력해 주세요. 앱 파일에는 기록이 들어 있지 않아서, 앱 주소가 알려져도 비밀번호 없이는 기록을 볼 수 없어요.</p>`}
 function renderExp(){const y=view.getFullYear(),m=view.getMonth()+1;
  $('#side').innerHTML=`<div class="row" style="margin:0 0 10px"><button class="btn sm" id="bdclose">← 달력으로</button></div><h2>내보내기·백업</h2><p class="sub">업무일지 ${Object.keys(S.logs).length}일 · 일정 ${S.events.length}개 · 생일 ${S.bdays.length}명</p>
@@ -294,6 +297,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(t.dataset.bedit){commitDraft(false);smode='bd';bedit=t.dataset.bedit;armed=null;renderSide();$('#bfh').scrollIntoView({block:'start'});$('#bn').focus({preventScroll:true})}
  else if(t.id==='bcancel'){bedit=null;renderSide()}
  else if(t.id==='conn'){commitDraft(false);smode='set';renderSide();if(innerWidth<=980)$('#side').scrollIntoView()}
+ else if(t.id==='jcopy'){navigator.clipboard.writeText(joinLink()).then(()=>toast('연결 링크를 복사했어요'),()=>toast('복사가 막혀 있는 환경이에요'))}
+ else if(t.id==='jshare'){navigator.share({title:'업무 캘린더 연결',url:joinLink()}).catch(()=>{})}
  else if(t.id==='bdclose2'){smode='day';renderSide()}
  else if(t.id==='coff'){cfg=null;setBase(null);try{localStorage.removeItem(CK)}catch(e){}status('이 기기에만 저장됨');renderSide();toast('연결을 끊었어요. 기록은 이 기기에 남아 있어요')}
  else if(t.id==='csync'){pull().then(()=>toast('동기화했어요'))}
@@ -330,7 +335,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='cform'){e.preventDefaul
    if(!hasData(remote)&&hasData(S)){dirty=true;lsSet(DK,'1');push();toast('지금 기록을 구글 시트에 올렸어요')}
    else if(dirty&&hasData(S)){S=norm(merge3(norm({}),S,remote));lsSet(SK,JSON.stringify(S));setBase(remote);render();push();toast('이 기기의 기록과 시트의 기록을 합쳤어요')}
    else{adopt(remote);setBase(remote);status('구글 시트와 동기화됨 '+hhmm());toast('구글 시트와 연결했어요')}
-   smode='day';renderSide()}).catch(er=>{msg.textContent=errMsg(er)+'. 주소와 비밀번호, 배포 설정(액세스 권한: 모든 사용자)을 확인해 주세요.'});return}
+   preUrl='';smode='day';renderSide()}).catch(er=>{msg.textContent=errMsg(er)+'. 주소와 비밀번호, 배포 설정(액세스 권한: 모든 사용자)을 확인해 주세요.'});return}
  if(e.target.id==='bform'){e.preventDefault();const name=$('#bn').value.trim();if(!name)return;
   const data={name,rel:+$('#br').value,cal:bcal,m:+$('#bm').value,d:+$('#bdd').value,memo:$('#bmemo').value.trim()};const E=bedit&&S.bdays.find(b=>b.id===bedit);
   if(E){Object.assign(E,data);bedit=null;toast('생일을 수정했어요')}else{S.bdays.push({id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),...data});toast(name+' 생일을 추가했어요')}
@@ -345,7 +350,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='cform'){e.preventDefaul
 document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){view=new Date(view.getFullYear(),view.getMonth()+(e.key==='ArrowLeft'?-1:1),1);renderTop();renderGrid()}});
 addEventListener('hashchange',()=>{const m=location.hash.match(/^#d(\d{4})(\d\d)(\d\d)$/);if(m){const k=m[1]+'-'+m[2]+'-'+m[3];if(k!==sel)pick(k)}});
-if(!cfg)smode='set';
+if(!cfg||(preUrl&&cfg.url!==preUrl))smode='set';
 render();status(cfg?'동기화하는 중…':'이 기기에만 저장됨');pull();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 addEventListener('online',()=>{if(dirty)push();else pull()});
