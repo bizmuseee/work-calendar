@@ -25,6 +25,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .stat b{display:block;font:800 44px/1 "Sofia Sans Condensed",sans-serif;white-space:nowrap}
 .stat span{font-size:13px;color:var(--mute);white-space:nowrap}
 .stat.r b{color:var(--accInk)}
+.plink{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.plink:hover{color:var(--ink)}
 .stat input{width:2.4em;min-height:0;height:46px;padding:0 4px;font:800 44px/1 "Sofia Sans Condensed",sans-serif;border:0;border-bottom:2px dashed var(--line);border-radius:0;background:transparent;text-align:right}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(4vw,16px);border-bottom:1px solid var(--line)}
 .bar input[type=search]{flex:1 1 220px;max-width:420px}
@@ -99,7 +101,7 @@ for(const e of S.events)if(!TY[e.type])e.type='etc';
 const hol=k=>S.work[k]?'':(S.hols[k]||HOL[k]);
 const CK='workcal-cfg',SK='workcal-cache',DK='workcal-dirty';
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-function norm(d){const o=Object.assign({v:1,total:15,logs:{},events:[],hols:{},work:{},bdays:[],updatedAt:0},d||{});for(const k of['logs','hols','work'])if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]={};for(const k of['events','bdays'])if(!Array.isArray(o[k]))o[k]=[];for(const e of o.events)if(!TY[e.type])e.type='etc';return o}
+function norm(d){const o=Object.assign({v:1,total:15,lstart:'',lend:'',logs:{},events:[],hols:{},work:{},bdays:[],updatedAt:0},d||{});for(const k of['logs','hols','work'])if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]={};for(const k of['events','bdays'])if(!Array.isArray(o[k]))o[k]=[];for(const e of o.events)if(!TY[e.type])e.type='etc';return o}
 let cfg=null;try{cfg=JSON.parse(lsGet(CK)||'null')}catch(e){}
 let preUrl='';{const m=location.hash.match(/^#connect=(.+)$/);if(m){try{const u=decodeURIComponent(m[1]);if(/^https:\/\/script\.google(usercontent)?\.com\//.test(u))preUrl=u}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
 const joinLink=()=>location.origin+location.pathname+'#connect='+encodeURIComponent(cfg.url);
@@ -111,7 +113,7 @@ function mDict(b,l,r){b=b||{};l=l||{};r=r||{};const o={};for(const k of new Set(
 const byId=a=>Object.fromEntries((a||[]).map(x=>[x.id,x]));
 function merge3(b,l,r){return{v:1,logs:mDict(b.logs,l.logs,r.logs),hols:mDict(b.hols,l.hols,r.hols),work:mDict(b.work,l.work,r.work),
  events:Object.values(mDict(byId(b.events),byId(l.events),byId(r.events))),bdays:Object.values(mDict(byId(b.bdays),byId(l.bdays),byId(r.bdays))),
- total:l.total!==b.total?l.total:r.total,updatedAt:Date.now()}}
+ total:l.total!==b.total?l.total:r.total,lstart:l.lstart!==b.lstart?l.lstart:r.lstart,lend:l.lend!==b.lend?l.lend:r.lend,updatedAt:Date.now()}}
 try{const c=JSON.parse(lsGet(SK)||'null');if(c&&c.events)S=norm(c)}catch(e){}
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -134,7 +136,14 @@ const bLabel=b=>(b.cal==='l'?'음력 ':'양력 ')+b.m+'월 '+b.d+'일';
 const evOn=k=>S.events.filter(e=>e.s<=k&&k<=e.e).sort((a,b)=>TYPES.findIndex(t=>t.k===a.type)-TYPES.findIndex(t=>t.k===b.type));
 const isWork=k=>{const w=parse(k).getDay();return w&&w<6&&!hol(k)};
 function days(s,e,fn){const d=parse(s),end=parse(e);while(d<=end){fn(key(d));d.setDate(d.getDate()+1)}}
-function used(y){let n=0;for(const e of S.events){if(e.type!=='leave'&&e.type!=='half')continue;days(e.s,e.e,k=>{if(k.startsWith(y+'-')&&isWork(k))n+=e.type==='half'?.5:1})}return n}
+function period(){const y=view.getFullYear();if(!S.lstart||!S.lend||S.lend<S.lstart)return{s:y+'-01-01',e:y+'-12-31',cal:true};
+ const s0=parse(S.lstart),len=(parse(S.lend)-s0)/864e5;if(len<300||len>370)return{s:S.lstart,e:S.lend};
+ const sh=n=>{const d=new Date(s0);d.setFullYear(s0.getFullYear()+n);return d},ref=new Date(view.getFullYear(),view.getMonth(),15);
+ for(let n=view.getFullYear()-s0.getFullYear()-1;n<=view.getFullYear()-s0.getFullYear()+1;n++){const a=sh(n),b=sh(n+1);b.setDate(b.getDate()-1);if(a<=ref&&ref<=b)return{s:key(a),e:key(b),rep:true}}
+ return{s:S.lstart,e:S.lend}}
+const pShort=p=>{const f=k=>{const[y,m,d]=k.split('-');return y.slice(2)+'.'+(+m)+'.'+(+d)};return f(p.s)+'~'+f(p.e)};
+function leaveIn(p){const out=[];let n=0;for(const e of S.events){if(e.type!=='leave'&&e.type!=='half')continue;let c=0;days(e.s,e.e,k=>{if(k>=p.s&&k<=p.e&&isWork(k))c+=e.type==='half'?.5:1});if(c){n+=c;out.push({e,c})}}out.sort((a,b)=>a.e.s.localeCompare(b.e.s));return{n,out}}
+function used(){return leaveIn(period()).n}
 const fmt=k=>{const d=parse(k);return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+WD[d.getDay()]+'요일'};
 const short=k=>{const d=parse(k);return (d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+')'};
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
@@ -150,10 +159,10 @@ function shell(){
  <aside class="side" id="side"></aside></div><div class="toast" id="toast" role="status"></div>`;
 }
 function renderTop(){
- const y=view.getFullYear(),u=used(y),r=S.total-u;
+ const y=view.getFullYear(),p=period(),u=used(),r=S.total-u;
  $('#top').innerHTML=`<h1 class="mon">${view.getMonth()+1}<small>월<br>${y}</small></h1>
  <div class="nav"><button class="btn ic" data-mv="-1" aria-label="이전 달">‹</button><button class="btn" data-mv="0">오늘</button><button class="btn ic" data-mv="1" aria-label="다음 달">›</button></div>
- <div class="stats"><div class="stat"><input id="total" type="number" min="0" max="99" step="0.5" value="${S.total}" aria-label="연간 연차 일수"><span>${y}년 총 연차</span></div>
+ <div class="stats"><div class="stat"><input id="total" type="number" min="0" max="99" step="0.5" value="${S.total}" aria-label="연차 일수"><span><button class="plink" id="lper" title="연차 기간 설정">${p.cal?y+'년':pShort(p)}</button> 총 연차</span></div>
  <div class="stat"><b>${u}</b><span>사용</span></div><div class="stat r"><b>${r}</b><span>남은 연차</span></div></div>`;
 }
 function renderGrid(){
@@ -176,6 +185,7 @@ function renderSide(){
  if(smode==='bd'){renderBd();return}
  if(smode==='exp'){renderExp();return}
  if(smode==='set'){renderSet();return}
+ if(smode==='leave'){renderLeave();return}
  const ev=evOn(sel),val=drafts[sel]??S.logs[sel]??'',bd=bOn(sel);
  side.innerHTML=`<h2>${fmt(sel)}</h2><p class="sub">${hol(sel)?esc(hol(sel))+' · ':''}${sel===today?'오늘':isWork(sel)?'근무일':'휴일'}</p>
  <h3>그날 한 일</h3><textarea id="log" placeholder="오늘 한 일을 적어 주세요.&#10;예) 거래처 미팅 자료 정리, 3분기 보고서 초안 작성">${esc(val)}</textarea>
@@ -205,6 +215,16 @@ function renderBd(){const side=$('#side'),E=S.bdays.find(b=>b.id===bedit)||null;
  <label class="full">메모<input id="bmemo" maxlength="100" value="${esc(v.memo||'')}" placeholder="선택"></label>
  ${E?'<button class="btn acc" type="submit">수정 저장</button><button class="btn" type="button" id="bcancel">취소</button>':'<button class="btn acc full" type="submit">생일 추가</button>'}</form>`}
 const dayOpts=(cal,d)=>Array.from({length:cal==='l'?30:31},(_,i)=>`<option ${i+1==d?'selected':''}>${i+1}</option>`).join('');
+function renderLeave(){const y=view.getFullYear(),p=period(),L=leaveIn(p);
+ $('#side').innerHTML=`<div class="row" style="margin:0 0 10px"><button class="btn sm" id="bdclose">← 달력으로</button></div><h2>연차 기간</h2>
+ <p class="sub">지금 보는 달 기준: ${p.s.replace(/-/g,'.')} ~ ${p.e.replace(/-/g,'.')}${p.cal?' (1월 1일 ~ 12월 31일 기준)':''}</p>
+ <form class="add" id="lform"><label>시작<input type="date" id="ls" required value="${S.lstart||y+'-01-01'}"></label><label>끝<input type="date" id="le" required value="${S.lend||y+'-12-31'}"></label>
+ <label class="full">이 기간의 연차 일수<input type="number" id="lt" min="0" max="99" step="0.5" required value="${S.total}"></label>
+ <button class="btn pri full" type="submit">저장</button></form>
+ <p class="sub" style="margin-top:10px">1년 단위로 정하면(예: 2026.3.1 ~ 2027.2.28) 다음 해에도 같은 날짜로 자동으로 이어져요. 연차 일수가 바뀌면 여기서 고쳐 주세요.</p>
+ ${S.lstart?'<div class="row"><button class="btn sm" id="lreset">1월 1일 ~ 12월 31일 기준으로 되돌리기</button></div>':''}
+ <h3>이 기간에 쓴 연차 · ${L.n}일 (남은 연차 ${S.total-L.n}일)</h3>
+ ${L.out.length?L.out.map(({e,c})=>`<div class="ev"><i style="background:${TY[e.type].c}"></i><div><div class="t">${esc(e.title||TY[e.type].n)}</div><div class="m">${TY[e.type].n} · ${e.s===e.e?short(e.s):short(e.s)+' – '+short(e.e)}</div></div><b style="margin-left:auto;white-space:nowrap">${c}일</b></div>`).join(''):'<p class="empty">이 기간에 쓴 연차가 없어요.</p>'}`}
 function renderSet(){
  $('#side').innerHTML=`<div class="row" style="margin:0 0 10px"><button class="btn sm" id="bdclose">← 달력으로</button></div><h2>구글 시트 연결</h2>
  <p class="sub">${cfg?'연결됨 — 기록이 구글 시트에 저장되고 다른 기기와 맞춰져요.':'아직 연결 안 됨 — 지금은 이 기기에만 저장돼요.'}</p>
@@ -299,6 +319,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(t.id==='conn'){commitDraft(false);smode='set';renderSide();if(innerWidth<=980)$('#side').scrollIntoView()}
  else if(t.id==='jcopy'){navigator.clipboard.writeText(joinLink()).then(()=>toast('연결 링크를 복사했어요'),()=>toast('복사가 막혀 있는 환경이에요'))}
  else if(t.id==='jshare'){navigator.share({title:'업무 캘린더 연결',url:joinLink()}).catch(()=>{})}
+ else if(t.id==='lper'){commitDraft(false);smode='leave';renderSide();if(innerWidth<=980)$('#side').scrollIntoView()}
+ else if(t.id==='lreset'){S.lstart='';S.lend='';persist();render();toast('1월 1일 ~ 12월 31일 기준으로 되돌렸어요')}
  else if(t.id==='bdclose2'){smode='day';renderSide()}
  else if(t.id==='coff'){cfg=null;setBase(null);try{localStorage.removeItem(CK)}catch(e){}status('이 기기에만 저장됨');renderSide();toast('연결을 끊었어요. 기록은 이 기기에 남아 있어요')}
  else if(t.id==='csync'){pull().then(()=>toast('동기화했어요'))}
@@ -328,7 +350,10 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',e=>{if(e.target.id==='rsfile'&&e.target.files[0]){e.target.files[0].text().then(readBackup,()=>{restore={err:'파일을 읽지 못했어요.'};showRestore()});return}
  if(e.target.id==='total'){const v=parseFloat(e.target.value);if(!isNaN(v)&&v>=0){S.total=v;persist();renderTop()}}});
 document.addEventListener('focusout',e=>{if(e.target.id==='log'&&drafts[sel]!=null&&!(e.relatedTarget&&e.relatedTarget.id==='save')){if(commitDraft(false))renderGrid()}});
-document.addEventListener('submit',e=>{if(e.target.id==='cform'){e.preventDefault();const url=$('#curl').value.trim(),key=$('#ckey').value,msg=$('#cmsg');
+document.addEventListener('submit',e=>{if(e.target.id==='lform'){e.preventDefault();const a=$('#ls').value,b=$('#le').value,tt=parseFloat($('#lt').value);
+  if(!a||!b||b<a){toast('끝 날짜가 시작 날짜보다 뒤여야 해요');return}if(isNaN(tt)||tt<0){toast('연차 일수를 확인해 주세요');return}
+  S.lstart=a;S.lend=b;S.total=tt;persist();render();toast('연차 기간을 저장했어요');return}
+ if(e.target.id==='cform'){e.preventDefault();const url=$('#curl').value.trim(),key=$('#ckey').value,msg=$('#cmsg');
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)){msg.textContent='주소는 https://script.google.com/ 으로 시작해야 해요.';return}
   const c={url,key};msg.textContent='연결하는 중…';
   api({action:'load'},c).then(j=>{if(!cfg||cfg.url!==c.url)setBase(null);cfg=c;lsSet(CK,JSON.stringify(c));const remote=norm(j.state);
