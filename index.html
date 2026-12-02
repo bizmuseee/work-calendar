@@ -328,7 +328,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='cform'){e.preventDefaul
   const c={url,key};msg.textContent='연결하는 중…';
   api({action:'load'},c).then(j=>{if(!cfg||cfg.url!==c.url)setBase(null);cfg=c;lsSet(CK,JSON.stringify(c));const remote=norm(j.state);
    if(!hasData(remote)&&hasData(S)){dirty=true;lsSet(DK,'1');push();toast('지금 기록을 구글 시트에 올렸어요')}
-   else if(dirty&&hasData(S)){push();toast('이 기기의 최근 기록을 시트에 올렸어요')}
+   else if(dirty&&hasData(S)){S=norm(merge3(norm({}),S,remote));lsSet(SK,JSON.stringify(S));setBase(remote);render();push();toast('이 기기의 기록과 시트의 기록을 합쳤어요')}
    else{adopt(remote);setBase(remote);status('구글 시트와 동기화됨 '+hhmm());toast('구글 시트와 연결했어요')}
    smode='day';renderSide()}).catch(er=>{msg.textContent=errMsg(er)+'. 주소와 비밀번호, 배포 설정(액세스 권한: 모든 사용자)을 확인해 주세요.'});return}
  if(e.target.id==='bform'){e.preventDefault();const name=$('#bn').value.trim();if(!name)return;
