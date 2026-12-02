@@ -102,6 +102,14 @@ const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=
 function norm(d){const o=Object.assign({v:1,total:15,logs:{},events:[],hols:{},work:{},bdays:[],updatedAt:0},d||{});for(const k of['logs','hols','work'])if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]={};for(const k of['events','bdays'])if(!Array.isArray(o[k]))o[k]=[];for(const e of o.events)if(!TY[e.type])e.type='etc';return o}
 let cfg=null;try{cfg=JSON.parse(lsGet(CK)||'null')}catch(e){}
 let dirty=lsGet(DK)==='1';
+const BK='workcal-base';let base=null;try{base=JSON.parse(lsGet(BK)||'null')}catch(e){}
+const clone=o=>JSON.parse(JSON.stringify(o));
+function setBase(st){base=st?clone(st):null;if(st)lsSet(BK,JSON.stringify(base));else try{localStorage.removeItem(BK)}catch(e){}}
+function mDict(b,l,r){b=b||{};l=l||{};r=r||{};const o={};for(const k of new Set([...Object.keys(b),...Object.keys(l),...Object.keys(r)])){const v=JSON.stringify(l[k])!==JSON.stringify(b[k])?l[k]:r[k];if(v!==undefined)o[k]=v}return o}
+const byId=a=>Object.fromEntries((a||[]).map(x=>[x.id,x]));
+function merge3(b,l,r){return{v:1,logs:mDict(b.logs,l.logs,r.logs),hols:mDict(b.hols,l.hols,r.hols),work:mDict(b.work,l.work,r.work),
+ events:Object.values(mDict(byId(b.events),byId(l.events),byId(r.events))),bdays:Object.values(mDict(byId(b.bdays),byId(l.bdays),byId(r.bdays))),
+ total:l.total!==b.total?l.total:r.total,updatedAt:Date.now()}}
 try{const c=JSON.parse(lsGet(SK)||'null');if(c&&c.events)S=norm(c)}catch(e){}
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -252,12 +260,18 @@ async function api(body,c){c=c||cfg;const res=await fetch(c.url,{method:'POST',h
 const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 function errMsg(e){const m=String(e&&e.message||e);if(m==='bad_key')return'비밀번호가 맞지 않아요';if(m==='no_password')return'Apps Script 코드에 비밀번호를 정해 주세요';if(!navigator.onLine)return'인터넷 연결 없음';return/fetch|network|load failed|http|json|token/i.test(m)?'시트에 연결할 수 없어요':'시트 저장 실패'}
 function persist(){S.updatedAt=Date.now();lsSet(SK,JSON.stringify(S));dirty=true;lsSet(DK,'1');if(!cfg){status('이 기기에만 저장됨');return}status('저장 중…');clearTimeout(pt);pt=setTimeout(push,800)}
-async function push(){if(!cfg||!dirty)return;if(busy){clearTimeout(pt);pt=setTimeout(push,800);return}busy=true;const snap=S.updatedAt;
- try{await api({action:'save',state:S});if(S.updatedAt===snap){dirty=false;lsSet(DK,'0')}status('구글 시트에 저장됨 '+hhmm())}
+async function push(){if(!cfg||!dirty)return;if(busy){clearTimeout(pt);pt=setTimeout(push,800);return}busy=true;const snap=S.updatedAt,mine=clone(S);
+ try{let out=mine,merged=false;
+  if(base){const j=await api({action:'load'});const rem=norm(j.state);if((rem.updatedAt||0)!==(base.updatedAt||0)){out=norm(merge3(base,mine,rem));merged=true}}
+  await api({action:'save',state:out});setBase(out);
+  if(S.updatedAt===snap){dirty=false;lsSet(DK,'0');if(merged)adopt(out)}
+  else{S=norm(merge3(mine,S,out));lsSet(SK,JSON.stringify(S));clearTimeout(pt);pt=setTimeout(push,800)}
+  status((merged?'다른 기기 변경과 합쳐서 ':'')+'구글 시트에 저장됨 '+hhmm())}
  catch(e){status(errMsg(e)+' — 기기에는 저장됨')}finally{busy=false}}
 function adopt(r){S=norm(r);lsSet(SK,JSON.stringify(S));bcache={};const a=document.activeElement;if(a&&/TEXTAREA|INPUT|SELECT/.test(a.tagName)){renderTop();renderGrid();renderNext()}else render()}
-async function pull(){if(!cfg)return;if(dirty)return push();
- try{const j=await api({action:'load'});if(dirty)return push();adopt(j.state);status('구글 시트와 동기화됨 '+hhmm())}catch(e){status(errMsg(e)+' — 기기에 저장된 기록을 보여 줘요')}}
+let lastPull=0;
+async function pull(){if(!cfg||busy)return;if(dirty)return push();lastPull=Date.now();
+ try{const j=await api({action:'load'});if(dirty)return push();const rem=norm(j.state);if(!base||JSON.stringify(rem)!==JSON.stringify(norm(base))||JSON.stringify(rem)!==JSON.stringify(S))adopt(rem);setBase(rem);status('구글 시트와 동기화됨 '+hhmm())}catch(e){status(errMsg(e)+' — 기기에 저장된 기록을 보여 줘요')}}
 const hasData=d=>Object.keys(d.logs||{}).length||(d.events||[]).length||(d.bdays||[]).length;
 
 shell();
@@ -281,7 +295,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(t.id==='bcancel'){bedit=null;renderSide()}
  else if(t.id==='conn'){commitDraft(false);smode='set';renderSide();if(innerWidth<=980)$('#side').scrollIntoView()}
  else if(t.id==='bdclose2'){smode='day';renderSide()}
- else if(t.id==='coff'){cfg=null;try{localStorage.removeItem(CK)}catch(e){}status('이 기기에만 저장됨');renderSide();toast('연결을 끊었어요. 기록은 이 기기에 남아 있어요')}
+ else if(t.id==='coff'){cfg=null;setBase(null);try{localStorage.removeItem(CK)}catch(e){}status('이 기기에만 저장됨');renderSide();toast('연결을 끊었어요. 기록은 이 기기에 남아 있어요')}
  else if(t.id==='csync'){pull().then(()=>toast('동기화했어요'))}
  else if(t.id==='inst'){if(instEv){instEv.prompt();instEv.userChoice.finally(()=>{instEv=null;$('#inst').hidden=true})}}
  else if(t.id==='bdclose'){smode='day';bedit=null;bpre=null;renderSide()}
@@ -312,10 +326,10 @@ document.addEventListener('focusout',e=>{if(e.target.id==='log'&&drafts[sel]!=nu
 document.addEventListener('submit',e=>{if(e.target.id==='cform'){e.preventDefault();const url=$('#curl').value.trim(),key=$('#ckey').value,msg=$('#cmsg');
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)){msg.textContent='주소는 https://script.google.com/ 으로 시작해야 해요.';return}
   const c={url,key};msg.textContent='연결하는 중…';
-  api({action:'load'},c).then(j=>{cfg=c;lsSet(CK,JSON.stringify(c));const remote=norm(j.state);
+  api({action:'load'},c).then(j=>{if(!cfg||cfg.url!==c.url)setBase(null);cfg=c;lsSet(CK,JSON.stringify(c));const remote=norm(j.state);
    if(!hasData(remote)&&hasData(S)){dirty=true;lsSet(DK,'1');push();toast('지금 기록을 구글 시트에 올렸어요')}
    else if(dirty&&hasData(S)){push();toast('이 기기의 최근 기록을 시트에 올렸어요')}
-   else{adopt(remote);status('구글 시트와 동기화됨 '+hhmm());toast('구글 시트와 연결했어요')}
+   else{adopt(remote);setBase(remote);status('구글 시트와 동기화됨 '+hhmm());toast('구글 시트와 연결했어요')}
    smode='day';renderSide()}).catch(er=>{msg.textContent=errMsg(er)+'. 주소와 비밀번호, 배포 설정(액세스 권한: 모든 사용자)을 확인해 주세요.'});return}
  if(e.target.id==='bform'){e.preventDefault();const name=$('#bn').value.trim();if(!name)return;
   const data={name,rel:+$('#br').value,cal:bcal,m:+$('#bm').value,d:+$('#bdd').value,memo:$('#bmemo').value.trim()};const E=bedit&&S.bdays.find(b=>b.id===bedit);
@@ -335,6 +349,8 @@ if(!cfg)smode='set';
 render();status(cfg?'동기화하는 중…':'이 기기에만 저장됨');pull();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 addEventListener('online',()=>{if(dirty)push();else pull()});
+addEventListener('focus',()=>{if(Date.now()-lastPull>5000)pull()});
+setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-lastPull>50000)pull()},60000);
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;const b=$('#inst');if(b)b.hidden=false});
 addEventListener('appinstalled',()=>{const b=$('#inst');if(b)b.hidden=true;toast('앱을 설치했어요')});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
