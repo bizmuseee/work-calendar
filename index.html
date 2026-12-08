@@ -262,13 +262,18 @@ function renderExp(){const y=view.getFullYear(),m=view.getMonth()+1;
  <button class="btn" id="tsv">표 복사</button>
  <h3>전체 백업</h3><p class="sub">모든 기록(설정 포함)을 한 파일로 저장해요. 기간과 상관없이 전체가 들어가요.</p>
  <div class="row">${dl?'<button class="btn" id="bkfile">백업 파일 내려받기</button>':''}<button class="btn" id="bkcopy">백업 코드 복사</button></div>
- <h3>백업에서 복원</h3><p class="sub">백업 파일을 고르거나 백업 코드를 붙여 넣으세요. 복원하면 지금 기록이 백업 내용으로 바뀌어요.</p>
+ <h3>백업 불러오기</h3><p class="sub">백업 파일을 고르거나 백업 코드를 붙여 넣으세요. <b>합치기</b>는 지금 기록을 그대로 두고 백업에만 있는 기록을 더해요. <b>덮어쓰기</b>는 지금 기록을 백업 내용으로 바꿔요.</p>
  <input type="file" id="rsfile" accept=".json,application/json" style="padding:9px 12px">
  <textarea id="rstext" placeholder="또는 백업 코드를 여기에 붙여 넣기" style="min-height:80px;margin-top:8px"></textarea>
  <div id="rsinfo"></div>`;showRestore()}
 function showRestore(){const el=$('#rsinfo');if(!el)return;if(!restore){el.innerHTML='';return}
  if(restore.err){el.innerHTML=`<p class="empty" style="color:var(--accInk)">${esc(restore.err)}</p>`;return}
- const d=restore.data;el.innerHTML=`<div class="ev"><div><div class="t">백업 확인됨</div><div class="m">업무일지 ${Object.keys(d.logs).length}일 · 일정 ${d.events.length}개 · 생일 ${(d.bdays||[]).length}명</div></div></div><div class="row"><button class="btn acc" id="rsgo">${restore.armed?'정말 덮어쓰기':'이 백업으로 복원'}</button><button class="btn" id="rscancel">취소</button></div>`}
+ const d=restore.data;el.innerHTML=`<div class="ev"><div><div class="t">백업 확인됨</div><div class="m">업무일지 ${Object.keys(d.logs).length}일 · 일정 ${d.events.length}개 · 생일 ${(d.bdays||[]).length}명</div></div></div><div class="row"><button class="btn acc" id="rsmerge">지금 기록과 합치기 (추천)</button><button class="btn" id="rsgo">${restore.armed?'정말 덮어쓰기':'백업으로 덮어쓰기'}</button><button class="btn" id="rscancel">취소</button></div>`}
+function mergeImport(cur,bk){const o=norm(merge3(norm({}),cur,bk));
+ for(const k in bk.logs||{}){const a=cur.logs[k],b=bk.logs[k];if(a&&b&&a!==b){if(b.includes(a))o.logs[k]=b;else if(!a.includes(b)){const have=new Set(a.split('\n'));o.logs[k]=a+'\n'+b.split('\n').filter(x=>!have.has(x)).join('\n')}}}
+ const seenE=new Set(),seenB=new Set();o.events=o.events.filter(e=>{const g=[e.type,e.title,e.s,e.e].join('|');if(seenE.has(g))return false;seenE.add(g);return true});
+ o.bdays=o.bdays.filter(b=>{const g=[b.name,b.cal,b.m,b.d].join('|');if(seenB.has(g))return false;seenB.add(g);return true});
+ if(!cur.lstart&&bk.lstart){o.lstart=bk.lstart;o.lend=bk.lend}return o}
 function readBackup(txt){try{const d=JSON.parse(txt);if(!d||typeof d!=='object'||typeof d.logs!=='object'||!Array.isArray(d.events))throw 0;restore={data:d}}catch(e){restore={err:'백업 형식이 아니에요. 이 캘린더에서 만든 백업인지 확인해 주세요.'}}showRestore()}
 function inRange(k){const y=view.getFullYear();return xrange==='all'||(xrange==='year'?k.startsWith(y+'-'):k.startsWith(y+'-'+pad(view.getMonth()+1)))}
 function evOverlap(e){if(xrange==='all')return true;const y=view.getFullYear(),a=xrange==='year'?y+'-01-01':y+'-'+pad(view.getMonth()+1)+'-01',b=xrange==='year'?y+'-12-31':key(new Date(y,view.getMonth()+1,0));return e.s<=b&&e.e>=a}
@@ -329,6 +334,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(t.id==='bkfile')saveFile('업무캘린더_백업_'+today+'.json',backupText())
  else if(t.id==='bkcopy')navigator.clipboard.writeText(backupText()).then(()=>toast('백업 코드를 복사했어요. 메모장 등에 붙여 넣어 보관하세요'),()=>toast('복사가 막혀 있는 환경이에요'))
  else if(t.id==='rscancel'){restore=null;const f=$('#rsfile');if(f)f.value='';const ta=$('#rstext');if(ta)ta.value='';showRestore()}
+ else if(t.id==='rsmerge'){if(!restore||!restore.data)return;const before=JSON.stringify(S);S=mergeImport(S,norm(restore.data));restore=null;smode='day';if(JSON.stringify(S)!==before)persist();render();toast('백업 기록을 지금 기록과 합쳤어요')}
  else if(t.id==='rsgo'){if(!restore||!restore.data)return;if(!restore.armed){restore.armed=true;showRestore();return}const d=restore.data;S=norm(d);for(const e of S.events)if(!TY[e.type])e.type='etc';restore=null;smode='day';persist();render();toast('백업으로 복원했어요')}
  else if(t.id==='bdlist'){commitDraft(false);smode='bd';bedit=null;bpre=null;armed=null;renderSide();if(innerWidth<=980)$('#side').scrollIntoView()}
  else if(t.id==='bdhere'){commitDraft(false);const d=parse(sel);smode='bd';bedit=null;armed=null;bpre={cal:'s',m:d.getMonth()+1,d:d.getDate()};renderSide();$('#bfh').scrollIntoView({block:'start'});$('#bn').focus({preventScroll:true})}
