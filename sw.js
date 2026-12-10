@@ -1,7 +1,7 @@
 // 업무 캘린더 — 오프라인에서도 앱 화면이 열리게 하는 서비스 워커
 // 앱을 고칠 때마다 VERSION 숫자를 올리면 새 버전이 적용돼요.
-const VERSION = 'workcal-v6';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const VERSION = 'workcal-v7';
+const SHELL = ['./', './index.html', './setup.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

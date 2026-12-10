@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>업무 캘린더 — 구글 시트 설정</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Noto+Sans+KR:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#141110,#f3eeea);--mute:light-dark(#6b6662,#a59d97);--line:light-dark(#e6e2de,#2e2724);--soft:light-dark(#f6f4f2,#1b1512);--acc:#ff4a1c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:clamp(24px,5vw,56px) 18px 64px}
+h1{font:800 clamp(34px,6vw,48px)/1.05 "Sofia Sans Condensed","Noto Sans KR",sans-serif;margin:0 0 10px}
+.lead{color:var(--mute);margin:0 0 28px}
+ol{list-style:none;counter-reset:s;padding:0;margin:0}
+ol>li{counter-increment:s;position:relative;padding:0 0 26px 56px;border-left:2px solid var(--line);margin-left:18px}
+ol>li:last-child{border-left-color:transparent}
+ol>li::before{content:counter(s);position:absolute;left:-19px;top:-2px;width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800}
+h2{font-size:18px;margin:4px 0 6px}
+p{margin:0 0 8px}
+code,kbd{font-family:ui-monospace,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.92em}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1.5px solid var(--ink);border-radius:999px;background:var(--ink);color:var(--bg);font:600 15px/1 inherit;cursor:pointer;text-decoration:none}
+.btn.line{background:transparent;color:var(--ink)}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mute);margin:8px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+pre{max-height:220px;overflow:auto;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;line-height:1.5;margin:8px 0}
+.ok{color:#2e9e5b;font-size:14px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style></head><body><main class="wrap">
+<h1>내 구글 시트 만들기</h1>
+<p class="lead">업무 캘린더의 기록은 각자의 구글 시트에 저장돼요. 아래 순서대로 한 번만 설정하면, 다른 사람은 내 비밀번호 없이 내 기록을 볼 수 없어요. 10분 정도 걸려요.</p>
+<ol>
+<li><h2>새 구글 시트 만들기</h2><p>구글 계정으로 로그인한 뒤 새 스프레드시트를 만들고, 이름을 "업무 캘린더 데이터"처럼 바꿔 주세요.</p><div class="row"><a class="btn line" href="https://sheets.new" target="_blank" rel="noopener">새 구글 시트 열기</a></div></li>
+<li><h2>Apps Script 열기</h2><p>시트 위쪽 메뉴에서 <b>확장 프로그램 → Apps Script</b>를 누르세요. 새 탭에 코드 편집기가 열려요.</p></li>
+<li><h2>코드 붙여 넣고 비밀번호 정하기</h2><p>편집기 안의 기본 코드를 모두 지우고, 아래 코드를 복사해 붙여 넣으세요.</p>
+<div class="row"><button class="btn" id="copy">코드 복사</button><span class="ok" id="msg" role="status"></span></div>
+<pre id="code">코드를 불러오는 중…</pre>
+<p>6번째 줄의 <code>여기에-비밀번호를-적으세요</code>를 <b>나만 아는 비밀번호</b>로 바꾸세요. 앞뒤 따옴표는 지우지 마세요. 그다음 저장(<kbd>Ctrl</kbd>+<kbd>S</kbd>)을 누르세요.</p></li>
+<li><h2>웹 앱으로 배포</h2><p>오른쪽 위 <b>배포 → 새 배포</b>를 누르고, 유형 선택(톱니바퀴)에서 <b>웹 앱</b>을 고르세요.</p>
+<p>· 다음 사용자 인증 정보로 실행: <b>나</b><br>· 액세스 권한이 있는 사용자: <b>모든 사용자</b></p><p>그다음 <b>배포</b>를 누르세요.</p>
+<div class="note">"모든 사용자"로 해야 앱이 시트에 접속할 수 있어요. 비밀번호를 아는 사람만 기록을 읽고 쓸 수 있으니 걱정하지 않으셔도 돼요.</div></li>
+<li><h2>권한 승인</h2><p><b>액세스 승인</b>을 누르고 내 구글 계정을 고르세요. "확인되지 않은 앱" 경고가 나오면 <b>고급 → (안전하지 않음)으로 이동 → 허용</b>을 누르세요. 내가 직접 만든 스크립트라서 나오는 경고예요.</p></li>
+<li><h2>앱에 연결하기</h2><p>배포가 끝나면 <code>https://script.google.com/macros/s/…/exec</code>로 끝나는 <b>웹 앱 URL</b>이 나와요. 복사한 뒤 업무 캘린더에서 <b>프로필 → 프로필 추가</b>로 내 프로필을 만들고, 연결 설정에 이 주소와 비밀번호를 넣으면 끝이에요.</p>
+<div class="row"><a class="btn" href="./">업무 캘린더로 돌아가기</a></div></li>
+</ol>
+</main>
+<script>{
+const pre=document.getElementById('code'),msg=document.getElementById('msg');let code='';
+fetch('Code.gs',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{code=t;pre.textContent=t}).catch(()=>{pre.textContent='코드를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'});
+document.getElementById('copy').addEventListener('click',()=>{if(!code)return;navigator.clipboard.writeText(code).then(()=>{msg.textContent='복사했어요. Apps Script 편집기에 붙여 넣으세요.'},()=>{const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r);msg.textContent='자동 복사가 막혀 있어요. 선택된 코드를 Ctrl+C로 복사하세요.'})});
+}</script></body></html>
