@@ -21,7 +21,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
 .ic{width:44px;padding:0;font-size:20px}
-.stats{margin-left:auto;display:flex;gap:clamp(16px,3vw,32px);align-items:flex-end;flex-wrap:wrap}
+.tright{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.stats{display:flex;justify-content:flex-end;gap:clamp(16px,3vw,32px);align-items:flex-end;flex-wrap:wrap}
 .stat b{display:block;font:800 44px/1 "Sofia Sans Condensed",sans-serif;white-space:nowrap}
 .stat span{font-size:13px;color:var(--mute);white-space:nowrap}
 .stat.r b{color:var(--accInk)}
@@ -40,7 +41,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .ddc{color:#c99a00;font-weight:700;flex:none}
 .tdate{font-size:11px;opacity:.65;white-space:nowrap;flex:none}
 @media(max-width:600px){.ddot{width:20px;height:20px;top:0;right:0}.ddot::after{width:7px;height:7px}}
-.pchip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px 0 4px;border:1.5px solid var(--ink);border-radius:999px;background:transparent;color:inherit;font:600 14px/1 inherit;cursor:pointer;white-space:nowrap}
+.pchip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px 0 4px;border:0;border-radius:999px;background:transparent;color:inherit;font:600 14px/1 inherit;cursor:pointer;white-space:nowrap}
 .pchip:hover{background:var(--soft)}
 .pav{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:14px;flex:none}
 .ppick{width:min(620px,100%);padding:18px}
@@ -54,7 +55,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .ptile.add .pav{background:var(--soft);color:var(--mute);border:2px dashed var(--line)}
 .pfoot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
 .pfoot label{display:flex;align-items:center;gap:8px;cursor:pointer}.pfoot input{width:18px;height:18px;min-height:0;accent-color:var(--acc)}
-.pman{display:grid;gap:8px;margin:14px 0}.pman .row{margin:0;flex-wrap:nowrap}.pman input{flex:1}
+.pman{display:grid;gap:14px;margin:14px 0}.pmrow{display:grid;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.sws{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.pmrow .sws{margin:0 0 0 36px}
+.sw{width:28px;height:28px;border-radius:50%;border:0;cursor:pointer;padding:0;box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}
+.sw.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}.pman .row{margin:0;flex-wrap:nowrap}.pman input{flex:1}
 .tcnt{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--acc);color:#fff;font-size:12px;line-height:20px}.tcnt:empty{display:none}
 #todo[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .note{--ny:light-dark(#fff3a6,#4a4020);--nyd:light-dark(#f7e57a,#5a4e26);--nink:light-dark(#2b2614,#f6efd0);position:fixed;z-index:40;right:20px;bottom:20px;width:300px;height:360px;min-width:220px;min-height:46px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);display:flex;flex-direction:column;background:var(--ny);color:var(--nink);border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.15);resize:both;overflow:hidden}
@@ -169,7 +173,7 @@ if(!PROFS.length){let c=null;try{c=JSON.parse(lsGet('workcal-cfg')||'null')}catc
 const saveProfs=()=>lsSet(PK,JSON.stringify(PROFS));
 let PROF=PROFS.find(x=>x.id===(lsGet(AK)||''))||PROFS[0];const AID=PROF.id,SFX=AID?'-'+AID:'';
 const CK='workcal-cfg'+SFX,SK='workcal-cache'+SFX,DK='workcal-dirty'+SFX;
-const pColor=x=>PCOL[Math.max(0,PROFS.indexOf(x))%PCOL.length],pInit=x=>(x.name||'?').trim().slice(0,1);
+const pColor=x=>x.color||PCOL[Math.max(0,PROFS.indexOf(x))%PCOL.length],pInit=x=>(x.name||'?').trim().slice(0,1);
 const newPid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function saveCfg(c){cfg=c;PROF.url=c?c.url:'';PROF.key=c?c.key:'';saveProfs();if(c)lsSet(CK,JSON.stringify(c));else lsDel(CK)}
 async function switchProfile(id){if(id===AID){closeProf();return}if(dirty&&cfg){status('저장 중…');try{await Promise.race([push(),new Promise(r=>setTimeout(r,4000))])}catch(e){}}ssSet('workcal-picked','1');lsSet(AK,id);location.reload()}
@@ -240,7 +244,7 @@ function status(t){const el=$('#status');if(el)el.textContent=t}
 
 function shell(){
  $('#app').innerHTML=`<header class="top" id="top"></header>
- <div class="bar"><button class="pchip" id="pbtn" aria-haspopup="dialog" title="프로필 바꾸기"></button>
+ <div class="bar">
  <button class="btn sm" id="todo" aria-pressed="false">할 일<span class="tcnt" id="tcnt"></span></button><button class="btn sm" id="copy">이번 달 업무일지 복사</button><button class="btn sm" id="bdlist">생일 목록</button><span class="bdnext" id="bdnext"></span>
  <div class="legend">${TYPES.map(t=>`<span><i style="background:${t.c}"></i>${t.n}</span>`).join('')}</div>
  <span class="status" id="status">불러오는 중…</span><button class="btn xs" id="inst" hidden>앱 설치</button><button class="btn xs" id="conn">연결 설정</button><button class="btn xs" id="exp">내보내기·백업</button></div>
@@ -251,8 +255,8 @@ function renderTop(){
  const y=view.getFullYear(),p=period(),u=used(),r=S.total-u;
  $('#top').innerHTML=`<h1 class="mon">${view.getMonth()+1}<small>월<br>${y}</small></h1>
  <div class="nav"><button class="btn ic" data-mv="-1" aria-label="이전 달">‹</button><button class="btn" data-mv="0">오늘</button><button class="btn ic" data-mv="1" aria-label="다음 달">›</button><button class="btn ic sbtn" id="sbtn" aria-label="검색" title="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></div>
- <div class="stats"><div class="stat"><input id="total" type="number" min="0" max="99" step="0.5" value="${S.total}" aria-label="연차 일수"><span><button class="plink" id="lper" title="연차 기간 설정">${p.cal?y+'년':pShort(p)}</button> 총 연차</span></div>
- <div class="stat"><b>${u}</b><span>사용</span></div><div class="stat r"><b>${r}</b><span>남은 연차</span></div></div>`;
+ <div class="tright"><button class="pchip" id="pbtn" aria-haspopup="dialog" title="프로필 바꾸기"><span class="pav" style="background:${pColor(PROF)}">${esc(pInit(PROF))}</span>${esc(PROF.name)}</button><div class="stats"><div class="stat"><input id="total" type="number" min="0" max="99" step="0.5" value="${S.total}" aria-label="연차 일수"><span><button class="plink" id="lper" title="연차 기간 설정">${p.cal?y+'년':pShort(p)}</button> 총 연차</span></div>
+ <div class="stat"><b>${u}</b><span>사용</span></div><div class="stat r"><b>${r}</b><span>남은 연차</span></div></div></div>`;
 }
 function renderGrid(){
  const start=new Date(view);start.setDate(1-start.getDay());let h='';
@@ -385,11 +389,12 @@ function openDD(el){const k=el.dataset.dd,list=doneOn(k),p=$('#ddp');if(!list.le
  p.innerHTML=`<div class="ddh">${fmt(k)} 완료한 일 · ${list.length}개</div><ul>${list.map(x=>`<li><span class="ddc">✓</span><span>${esc(x.t)}</span></li>`).join('')}</ul>`;
  p.hidden=false;const r=el.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;let x=r.right-w+8,y=r.bottom+6;x=Math.max(8,Math.min(x,innerWidth-w-8));if(y+h>innerHeight-8)y=Math.max(8,r.top-h-6);p.style.left=x+'px';p.style.top=y+'px';p.dataset.k=k}
 function closeDD(){const p=$('#ddp');if(p&&!p.hidden){p.hidden=true;p.dataset.k=''}}
-function renderProfChip(){const b=$('#pbtn');if(b)b.innerHTML=`<span class="pav" style="background:${pColor(PROF)}">${esc(pInit(PROF))}</span>${esc(PROF.name)}`}
-let pmode='';
+function renderProfChip(){if($('#top'))renderTop()}
+let pmode='',ncol='';
+const swatches=(cur,attr)=>`<div class="sws" role="radiogroup" aria-label="프로필 색">${PCOL.map(c=>`<button type="button" class="sw${cur===c?' on':''}" ${attr}="${c}" style="background:${c}" role="radio" aria-checked="${cur===c}" aria-label="색 ${c}"></button>`).join('')}</div>`;
 function renderProf(){const L=$('#plist');if(!L)return;$('#ptitle').textContent=pmode==='man'?'프로필 관리':'누가 쓰나요?';
- if(pmode==='add'){L.innerHTML=`<form class="add" id="paddf" style="margin-top:16px"><label class="full">새 프로필 이름<input id="pname" maxlength="20" required placeholder="예) 김민지, 회사, 개인"></label><button class="btn acc" type="submit">만들기</button><button class="btn" type="button" id="pback">취소</button></form><p class="sub" style="margin-top:12px">새 프로필은 기록이 비어 있는 상태로 시작해요. 그 사람의 구글 시트를 연결하면 그 시트의 기록이 보여요.</p>`;setTimeout(()=>{const i=$('#pname');if(i)i.focus()});return}
- if(pmode==='man'){L.innerHTML=`<div class="pman">${PROFS.map((x,i)=>`<div class="row"><span class="pav" style="background:${pColor(x)}">${esc(pInit(x))}</span><input data-pren="${i}" maxlength="20" value="${esc(x.name)}" aria-label="프로필 이름">${x.id===AID?'<span class="sub" style="margin:0;white-space:nowrap">사용 중</span>':`<button class="btn sm" data-pdel="${i}">${armed==='p'+i?'정말 삭제':'이 기기에서 삭제'}</button>`}</div>`).join('')}</div><p class="sub">삭제해도 구글 시트의 기록은 그대로예요. 이 기기에서 그 프로필 연결만 지워져요.</p><div class="pfoot"><span></span><button class="btn sm" id="pback">완료</button></div>`;return}
+ if(pmode==='add'){if(!ncol)ncol=PCOL.find(c=>!PROFS.some(x=>pColor(x)===c))||PCOL[0];L.innerHTML=`<form class="add" id="paddf" style="margin-top:16px"><label class="full">새 프로필 이름<input id="pname" maxlength="20" required placeholder="예) 김민지, 회사, 개인"></label><div class="full"><span class="sub" style="margin:0">색</span>${swatches(ncol,'data-ncol')}</div><button class="btn acc" type="submit">만들기</button><button class="btn" type="button" id="pback">취소</button></form><p class="sub" style="margin-top:12px">새 프로필은 기록이 비어 있는 상태로 시작해요. 그 사람의 구글 시트를 연결하면 그 시트의 기록이 보여요.</p>`;setTimeout(()=>{const i=$('#pname');if(i)i.focus()});return}
+ if(pmode==='man'){L.innerHTML=`<div class="pman">${PROFS.map((x,i)=>`<div class="pmrow"><div class="row"><span class="pav" style="background:${pColor(x)}">${esc(pInit(x))}</span><input data-pren="${i}" maxlength="20" value="${esc(x.name)}" aria-label="프로필 이름">${x.id===AID?'<span class="sub" style="margin:0;white-space:nowrap">사용 중</span>':`<button class="btn sm" data-pdel="${i}">${armed==='p'+i?'정말 삭제':'이 기기에서 삭제'}</button>`}</div>${swatches(pColor(x),'data-pcol'+i)}</div>`).join('')}</div><p class="sub">삭제해도 구글 시트의 기록은 그대로예요. 이 기기에서 그 프로필 연결만 지워져요.</p><div class="pfoot"><span></span><button class="btn sm" id="pback">완료</button></div>`;return}
  L.innerHTML=`<div class="pgrid">${PROFS.map(x=>`<button class="ptile ${x.id===AID?'cur':''}" data-pick="${esc(x.id)}"><span class="pav" style="background:${pColor(x)}">${esc(pInit(x))}</span><span class="pn">${esc(x.name)}</span><span class="ps">${x.url?'구글 시트 연결됨':'이 기기에만 저장'}</span></button>`).join('')}<button class="ptile add" id="padd"><span class="pav">+</span><span class="pn">프로필 추가</span><span class="ps">&nbsp;</span></button></div>
  <div class="pfoot">${PROFS.length>1?`<label><input type="checkbox" id="pask" ${lsGet('workcal-askprof')==='0'?'':'checked'}>앱을 열 때마다 묻기</label>`:'<span></span>'}<button class="btn sm" id="pman">프로필 관리</button></div>`}
 function openProf(){pmode='';armed=null;$('#ppop').hidden=false;renderProf()}
@@ -432,7 +437,9 @@ document.addEventListener('click',e=>{const dd=e.target.closest('[data-dd]');if(
  else if(t.id==='pbtn')openProf()
  else if(t.id==='pclose'){ssSet('workcal-picked','1');closeProf()}
  else if(t.dataset.pick!=null){ssSet('workcal-picked','1');switchProfile(t.dataset.pick)}
- else if(t.id==='padd'){pmode='add';renderProf()}
+ else if(t.id==='padd'){pmode='add';ncol='';renderProf()}
+ else if(t.dataset.ncol){ncol=t.dataset.ncol;for(const b of document.querySelectorAll('[data-ncol]')){b.classList.toggle('on',b===t);b.setAttribute('aria-checked',b===t)}}
+ else if([...t.attributes].some(a=>a.name.startsWith('data-pcol'))){const a=[...t.attributes].find(a=>a.name.startsWith('data-pcol')),x=PROFS[+a.name.slice(9)];if(x){x.color=a.value;saveProfs();renderProf();renderProfChip()}}
  else if(t.id==='pman'){pmode='man';armed=null;renderProf()}
  else if(t.id==='pback'){pmode='';armed=null;renderProf();renderProfChip()}
  else if(t.dataset.pdel!=null){const i=+t.dataset.pdel,x=PROFS[i];if(!x||x.id===AID)return;if(armed!=='p'+i){armed='p'+i;renderProf();return}const sf=x.id?'-'+x.id:'';for(const k of['workcal-cfg','workcal-cache','workcal-dirty','workcal-base'])lsDel(k+sf);PROFS.splice(i,1);saveProfs();armed=null;renderProf();toast(x.name+' 프로필을 이 기기에서 지웠어요')}
@@ -499,7 +506,7 @@ document.addEventListener('change',e=>{const tg=e.target;
  if(e.target.id==='rsfile'&&e.target.files[0]){e.target.files[0].text().then(readBackup,()=>{restore={err:'파일을 읽지 못했어요.'};showRestore()});return}
  if(e.target.id==='total'){const v=parseFloat(e.target.value);if(!isNaN(v)&&v>=0){S.total=v;persist();renderTop()}}});
 document.addEventListener('focusout',e=>{if(e.target.id==='log'&&drafts[sel]!=null&&!(e.relatedTarget&&e.relatedTarget.id==='save')){if(commitDraft(false))renderGrid()}});
-document.addEventListener('submit',e=>{if(e.target.id==='paddf'){e.preventDefault();const n=$('#pname').value.trim();if(!n)return;const np={id:newPid(),name:n,url:'',key:''};PROFS.push(np);saveProfs();switchProfile(np.id);return}
+document.addEventListener('submit',e=>{if(e.target.id==='paddf'){e.preventDefault();const n=$('#pname').value.trim();if(!n)return;const np={id:newPid(),name:n,url:'',key:'',color:ncol||undefined};PROFS.push(np);saveProfs();switchProfile(np.id);return}
  if(e.target.id==='tform'){e.preventDefault();const i=$('#tnew'),v=i.value.trim();if(!v)return;S.todos.unshift({id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:v,done:false,at:today});i.value='';persist();renderTodo();i.focus();return}
  if(e.target.id==='lform'){e.preventDefault();const a=$('#ls').value,b=$('#le').value,tt=parseFloat($('#lt').value);
   if(!a||!b||b<a){toast('끝 날짜가 시작 날짜보다 뒤여야 해요');return}if(isNaN(tt)||tt<0){toast('연차 일수를 확인해 주세요');return}
