@@ -28,6 +28,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 .plink{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
 .plink:hover{color:var(--ink)}
 .stat input{width:2.4em;min-height:0;height:46px;padding:0 4px;font:800 44px/1 "Sofia Sans Condensed",sans-serif;border:0;border-bottom:2px dashed var(--line);border-radius:0;background:transparent;text-align:right}
+.sbtn svg,.sic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.pop{position:fixed;inset:0;z-index:50;background:rgba(10,8,7,.42);display:flex;align-items:flex-start;justify-content:center;padding:max(8vh,16px) 16px 16px}
+.pop[hidden]{display:none}
+.popbox{width:min(560px,100%);max-height:min(76vh,680px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px;padding:12px;box-shadow:0 24px 64px rgba(0,0,0,.35)}
+.prow{display:flex;gap:8px;align-items:center;position:sticky;top:-12px;background:var(--bg);padding:2px 0}
+.prow .sic{flex:none;margin-left:8px;color:var(--mute)}
+.prow input{flex:1;border:0;background:transparent;font-size:18px;min-height:48px;padding:0 4px}
+.prow input:focus-visible{outline:none}
+.prow .btn{border:0;font-size:24px}
+.popbox .res{background:var(--soft)}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(4vw,16px);border-bottom:1px solid var(--line)}
 .bar input[type=search]{flex:1 1 220px;max-width:420px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}
@@ -165,17 +175,17 @@ function status(t){const el=$('#status');if(el)el.textContent=t}
 
 function shell(){
  $('#app').innerHTML=`<header class="top" id="top"></header>
- <div class="bar"><input type="search" id="q" placeholder="업무일지·일정 검색" aria-label="검색">
+ <div class="bar">
  <button class="btn sm" id="copy">이번 달 업무일지 복사</button><button class="btn sm" id="bdlist">생일 목록</button><span class="bdnext" id="bdnext"></span>
  <div class="legend">${TYPES.map(t=>`<span><i style="background:${t.c}"></i>${t.n}</span>`).join('')}</div>
  <span class="status" id="status">불러오는 중…</span><button class="btn xs" id="inst" hidden>앱 설치</button><button class="btn xs" id="conn">연결 설정</button><button class="btn xs" id="exp">내보내기·백업</button></div>
  <div class="main"><section class="cal"><div class="wk">${WD.map(w=>`<div>${w}</div>`).join('')}</div><div class="grid" id="grid"></div></section>
- <aside class="side" id="side"></aside></div><div class="toast" id="toast" role="status"></div>`;
+ <aside class="side" id="side"></aside></div><div class="pop" id="spop" hidden><div class="popbox" role="dialog" aria-modal="true" aria-label="검색"><div class="prow"><svg class="sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input type="search" id="q" placeholder="업무일지·일정·생일 검색" aria-label="검색어" autocomplete="off"><button class="btn ic" id="sclose" aria-label="닫기">×</button></div><div id="sres"></div></div></div><div class="toast" id="toast" role="status"></div>`;
 }
 function renderTop(){
  const y=view.getFullYear(),p=period(),u=used(),r=S.total-u;
  $('#top').innerHTML=`<h1 class="mon">${view.getMonth()+1}<small>월<br>${y}</small></h1>
- <div class="nav"><button class="btn ic" data-mv="-1" aria-label="이전 달">‹</button><button class="btn" data-mv="0">오늘</button><button class="btn ic" data-mv="1" aria-label="다음 달">›</button></div>
+ <div class="nav"><button class="btn ic" data-mv="-1" aria-label="이전 달">‹</button><button class="btn" data-mv="0">오늘</button><button class="btn ic" data-mv="1" aria-label="다음 달">›</button><button class="btn ic sbtn" id="sbtn" aria-label="검색" title="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></div>
  <div class="stats"><div class="stat"><input id="total" type="number" min="0" max="99" step="0.5" value="${S.total}" aria-label="연차 일수"><span><button class="plink" id="lper" title="연차 기간 설정">${p.cal?y+'년':pShort(p)}</button> 총 연차</span></div>
  <div class="stat"><b>${u}</b><span>사용</span></div><div class="stat r"><b>${r}</b><span>남은 연차</span></div></div>`;
 }
@@ -190,12 +200,6 @@ function renderGrid(){
 function hl(t){const s=esc(t);if(!q)return s;const re=new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');return s.replace(re,m=>`<mark>${m}</mark>`)}
 function renderSide(){
  const side=$('#side');
- if(q){const ql=q.toLowerCase(),res=[];
-  for(const[k,v]of Object.entries(S.logs))if(v.toLowerCase().includes(ql))res.push({k,t:v,l:'업무일지'});
-  for(const e of S.events)if((e.title+' '+(e.memo||'')).toLowerCase().includes(ql))res.push({k:e.s,t:e.title+(e.memo?' · '+e.memo:''),l:TY[e.type].n});
-  for(const b of S.bdays)if((b.name+' '+(b.memo||'')).toLowerCase().includes(ql)){const k=bNext(b);if(k)res.push({k,t:b.name+' 생일 · '+bLabel(b),l:'생일'})}
-  res.sort((a,b)=>b.k.localeCompare(a.k));
-  side.innerHTML=`<h2>검색 결과</h2><p class="sub">“${esc(q)}” ${res.length}건</p>${res.map(r=>`<button class="res" data-go="${r.k}"><b>${short(r.k)} · ${r.l}</b><span>${hl(r.t)}</span></button>`).join('')||'<p class="empty">일치하는 기록이 없어요.</p>'}`;return}
  if(smode==='bd'){renderBd();return}
  if(smode==='exp'){renderExp();return}
  if(smode==='set'){renderSet();return}
@@ -297,6 +301,15 @@ function tsvCell(v){v=String(v);return/[\t\n"]/.test(v)?'"'+v.replace(/"/g,'""')
 const backupText=()=>JSON.stringify(S,null,1);
 function renderNext(){const el=$('#bdnext');if(!el)return;const up=S.bdays.map(b=>({b,k:bNext(b)})).filter(x=>x.k&&dday(x.k)<=14).sort((a,b)=>a.k.localeCompare(b.k));
  el.innerHTML=up.length?'곧 생일: '+up.slice(0,3).map(x=>`<b>${esc(x.b.name)}</b> ${dday(x.k)===0?'오늘':'D-'+dday(x.k)}`).join(', '):''}
+function renderSearch(){const el=$('#sres');if(!el)return;if(!q){el.innerHTML='<p class="empty" style="padding:10px 4px 2px">업무일지 내용, 일정 제목·메모, 생일 이름으로 찾을 수 있어요.</p>';return}
+ const ql=q.toLowerCase(),res=[];
+  for(const[k,v]of Object.entries(S.logs))if(v.toLowerCase().includes(ql))res.push({k,t:v,l:'업무일지'});
+  for(const e of S.events)if((e.title+' '+(e.memo||'')).toLowerCase().includes(ql))res.push({k:e.s,t:e.title+(e.memo?' · '+e.memo:''),l:TY[e.type].n});
+  for(const b of S.bdays)if((b.name+' '+(b.memo||'')).toLowerCase().includes(ql)){const k=bNext(b);if(k)res.push({k,t:b.name+' 생일 · '+bLabel(b),l:'생일'})}
+  res.sort((a,b)=>b.k.localeCompare(a.k));
+ el.innerHTML=`<p class="sub" style="margin:12px 4px 8px">“${esc(q)}” ${res.length}건</p>${res.map(r=>`<button class="res" data-go="${r.k}"><b>${r.k.slice(0,4)}. ${short(r.k)} · ${r.l}</b><span>${hl(r.t)}</span></button>`).join('')||'<p class="empty" style="padding:4px">일치하는 기록이 없어요.</p>'}`}
+function openSearch(){const p=$('#spop');p.hidden=false;renderSearch();const i=$('#q');i.focus();i.select()}
+function closeSearch(){$('#spop').hidden=true;const b=$('#sbtn');if(b)b.focus()}
 function render(){bcache={};renderTop();renderGrid();renderSide();renderNext()}
 function pick(k){commitDraft(false);sel=k;armed=null;editing=null;smode='day';bedit=null;bpre=null;const d=parse(k);if(d.getMonth()!==view.getMonth()||d.getFullYear()!==view.getFullYear()){view=new Date(d.getFullYear(),d.getMonth(),1)}
  try{location.replace('#d'+k.replace(/-/g,''))}catch(e){}render();if(innerWidth<=980)$('#side').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
@@ -324,7 +337,9 @@ shell();
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.k)pick(t.dataset.k);
  else if(t.dataset.mv!=null){const m=+t.dataset.mv;if(m===0){pick(today);return}view=new Date(view.getFullYear(),view.getMonth()+m,1);renderTop();renderGrid()}
- else if(t.dataset.go){q='';$('#q').value='';pick(t.dataset.go)}
+ else if(t.dataset.go){closeSearch();pick(t.dataset.go)}
+ else if(t.id==='sbtn')openSearch()
+ else if(t.id==='sclose')closeSearch()
  else if(t.id==='save'){if(commitDraft(true)){render();toast('업무일지를 저장했어요')}else toast('바뀐 내용이 없어요')}
  else if(t.id==='towork'){S.work[sel]=1;persist();render();toast('근무일로 바꿨어요')}
  else if(t.id==='rehol'){delete S.work[sel];persist();render();toast('휴일로 되돌렸어요')}
@@ -362,9 +377,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(lines.length===1){toast('이번 달 기록이 없어요');return}
   navigator.clipboard.writeText(lines.join('\n')).then(()=>toast('클립보드에 복사했어요'),()=>toast('복사가 막혀 있는 환경이에요'))}
 });
+document.addEventListener('mousedown',e=>{if(e.target.id==='spop')closeSearch()});
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='log'){drafts[sel]=t.value;const d=$('#dirty');if(d)d.textContent=t.value.trim()!==(S.logs[sel]||'')?'저장 안 됨':''}
- else if(t.id==='q'){q=t.value.trim();renderSide()}
+ else if(t.id==='q'){q=t.value.trim();renderSearch()}
  else if(t.name==='type'){type=t.value;const p=$('#ttl');if(p)p.placeholder=type==='leave'?'예) 개인 연차':type==='event'?'예) 창립기념 행사':'제목 (선택)'}
  else if(t.id==='ds'){const de=$('#de');if(de.value<t.value)de.value=t.value}
  else if(t.name==='xr'){xrange=t.value}
@@ -398,7 +414,9 @@ document.addEventListener('submit',e=>{if(e.target.id==='lform'){e.preventDefaul
  if(E){Object.assign(E,data);editing=null;persist();render();toast('일정을 수정했어요');return}
  S.events.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...data});
  persist();render();toast(TY[type].n+' 일정을 추가했어요')});
-document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+document.addEventListener('keydown',e=>{const sp=$('#spop');if(sp&&!sp.hidden){if(e.key==='Escape'){e.preventDefault();closeSearch()}return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch();return}
+ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){view=new Date(view.getFullYear(),view.getMonth()+(e.key==='ArrowLeft'?-1:1),1);renderTop();renderGrid()}});
 addEventListener('hashchange',()=>{const m=location.hash.match(/^#d(\d{4})(\d\d)(\d\d)$/);if(m){const k=m[1]+'-'+m[2]+'-'+m[3];if(k!==sel)pick(k)}});
 if(!cfg||(preUrl&&cfg.url!==preUrl))smode='set';
