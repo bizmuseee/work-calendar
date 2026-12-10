@@ -73,6 +73,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nadd input{flex:1;min-height:38px;border:0;border-bottom:1.5px solid rgba(0,0,0,.18);border-radius:0;background:transparent;color:inherit;padding:0 4px;font-size:16px}
 .nadd input:focus-visible{outline:none;border-bottom-color:var(--acc)}
 .nlist{list-style:none;margin:0;padding:2px 8px;overflow:auto;flex:1}
+.tdrag{width:18px;flex:none;text-align:center;cursor:grab;opacity:.35;font-size:16px;line-height:34px;user-select:none;touch-action:none;border-radius:4px}
+.tdrag.off{cursor:default}.tdrag:not(.off):hover,.tdrag:focus-visible{opacity:.9;outline:none;background:rgba(0,0,0,.08)}
+.nlist li.drag{background:var(--nyd);box-shadow:0 6px 16px rgba(0,0,0,.18);border-radius:6px;position:relative;z-index:2}.nlist li.drag .tdrag{cursor:grabbing;opacity:.9}
 .nlist li{display:flex;align-items:center;gap:6px;padding:2px 0;border-bottom:1px dashed rgba(0,0,0,.12)}
 .nlist input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0 2px;flex:none;accent-color:var(--acc)}
 .nlist input.tt{flex:1;min-height:34px;border:0;background:transparent;color:inherit;padding:0 2px;font-size:15px;width:auto}
@@ -424,8 +427,8 @@ function renderProf(){const L=$('#plist');if(!L)return;$('#ptitle').textContent=
 function openProf(){pmode='';armed=null;$('#ppop').hidden=false;renderProf()}
 function closeProf(){$('#ppop').hidden=true;pmode=''}
 function renderTodo(){const vis=S.todos.filter(x=>!x.arch),open=vis.filter(x=>!x.done).length,done=vis.length-open;$('#tcnt').textContent=open||'';const nc=$('#ncount');if(nc)nc.textContent=open?open+'개 남음':'';
- const list=[...vis.filter(x=>!x.done),...vis.filter(x=>x.done).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''))];
- $('#nlist').innerHTML=list.length?list.map(x=>`<li class="${x.done?'done':''}"><input type="checkbox" data-tchk="${x.id}" ${x.done?'checked':''} aria-label="완료"><input class="tt" data-tedit="${x.id}" value="${esc(x.t)}" maxlength="200" aria-label="할 일">${x.done&&x.doneAt?`<span class="tdate" title="${x.doneAt} 완료">${+x.doneAt.slice(5,7)}/${+x.doneAt.slice(8)} 완료</span>`:''}<button class="nbtn" data-tdel="${x.id}" aria-label="삭제" title="삭제">×</button></li>`).join(''):'<li class="nempty">할 일이 없어요. 위 칸에 적고 Enter를 누르세요.</li>';
+ const list=[...vis.filter(x=>!x.done).sort((a,b)=>(a.o||0)-(b.o||0)),...vis.filter(x=>x.done).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''))];
+ $('#nlist').innerHTML=list.length?list.map(x=>`<li class="${x.done?'done':''}" data-tid="${x.id}">${x.done?'<span class="tdrag off"></span>':`<span class="tdrag" data-tdrag="${x.id}" tabindex="0" role="button" aria-label="순서 바꾸기 (위아래 화살표)" title="끌어서 순서 바꾸기">⠿</span>`}<input type="checkbox" data-tchk="${x.id}" ${x.done?'checked':''} aria-label="완료"><input class="tt" data-tedit="${x.id}" value="${esc(x.t)}" maxlength="200" aria-label="할 일">${x.done&&x.doneAt?`<span class="tdate" title="${x.doneAt} 완료">${+x.doneAt.slice(5,7)}/${+x.doneAt.slice(8)} 완료</span>`:''}<button class="nbtn" data-tdel="${x.id}" aria-label="삭제" title="삭제">×</button></li>`).join(''):'<li class="nempty">할 일이 없어요. 위 칸에 적고 Enter를 누르세요.</li>';
  $('#nfoot').innerHTML=done?`<span>완료 ${done}개</span><button id="tclear" title="메모에서만 치우고, 달력의 노란 점에는 남아요">완료한 항목 치우기</button>`:''}
 function render(){bcache={};renderTop();renderGrid();renderSide();renderNext();renderTodo()}
 function pick(k){commitDraft(false);sel=k;armed=null;editing=null;smode='day';bedit=null;bpre=null;const d=parse(k);if(d.getMonth()!==view.getMonth()||d.getFullYear()!==view.getFullYear()){view=new Date(d.getFullYear(),d.getMonth(),1)}
@@ -547,7 +550,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='jform'){e.preventDefaul
    if(!hasData(remote)&&hasData(S)){dirty=true;lsSet(DK,'1');push()}else{adopt(remote);setBase(remote);status('구글 시트와 동기화됨 '+hhmm())}
    smode='day';render();toast(j?rn+' 님, 가입을 환영해요':rn+' 님, 로그인했어요')}).catch(er=>{msg.textContent=errMsg(er)});return}
  if(e.target.id==='paddf'){e.preventDefault();const n=$('#pname').value.trim();if(!n)return;const np={id:newPid(),name:n,url:'',key:'',color:ncol||undefined};PROFS.push(np);saveProfs();switchProfile(np.id);return}
- if(e.target.id==='tform'){e.preventDefault();const i=$('#tnew'),v=i.value.trim();if(!v)return;S.todos.unshift({id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:v,done:false,at:today});i.value='';persist();renderTodo();i.focus();return}
+ if(e.target.id==='tform'){e.preventDefault();const i=$('#tnew'),v=i.value.trim();if(!v)return;S.todos.unshift({id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:v,done:false,at:today,o:Math.min(0,...S.todos.filter(x=>!x.done).map(x=>x.o||0))-1});i.value='';persist();renderTodo();i.focus();return}
  if(e.target.id==='lform'){e.preventDefault();const a=$('#ls').value,b=$('#le').value,tt=parseFloat($('#lt').value);
   if(!a||!b||b<a){toast('끝 날짜가 시작 날짜보다 뒤여야 해요');return}if(isNaN(tt)||tt<0){toast('연차 일수를 확인해 주세요');return}
   S.lstart=a;S.lend=b;S.total=tt;persist();render();toast('연차 기간을 저장했어요');return}
@@ -596,5 +599,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
  h.addEventListener('dblclick',e=>{if(!e.target.closest('button')){NS.min=!NS.min;saveNS();placeNote()}});
  if(window.ResizeObserver){let rt;const ro=new ResizeObserver(()=>{if(n.hidden||NS.min||innerWidth<=600)return;clearTimeout(rt);rt=setTimeout(()=>{NS.w=Math.round(n.offsetWidth);NS.h=Math.round(n.offsetHeight);saveNS()},300)});ro.observe(n)}
  addEventListener('resize',()=>{placeNote();closeDD()});addEventListener('scroll',closeDD,true);placeNote()}
+function saveTodoOrder(){const ids=[...document.querySelectorAll('#nlist li[data-tid]:not(.done)')].map(li=>li.dataset.tid);let ch=false;ids.forEach((id,i)=>{const x=S.todos.find(y=>y.id===id);if(x&&x.o!==i){x.o=i;ch=true}});if(ch)persist()}
+{const L=$('#nlist');let drag=null;
+ L.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-tdrag]');if(!h)return;e.preventDefault();const li=h.closest('li');drag={li,id:e.pointerId,moved:false};li.classList.add('drag');h.setPointerCapture(e.pointerId)});
+ L.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const items=[...L.querySelectorAll('li[data-tid]:not(.done)')].filter(x=>x!==drag.li);let before=null;for(const it of items){const r=it.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=it;break}}
+  const firstDone=L.querySelector('li.done');const ref=before||firstDone||null;if(ref!==drag.li.nextSibling&&ref!==drag.li){L.insertBefore(drag.li,ref);drag.moved=true}
+  const lr=L.getBoundingClientRect();if(e.clientY<lr.top+24)L.scrollTop-=8;else if(e.clientY>lr.bottom-24)L.scrollTop+=8});
+ const end=e=>{if(!drag||e.pointerId!==drag.id)return;drag.li.classList.remove('drag');const m=drag.moved;drag=null;if(m)saveTodoOrder()};
+ L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end);
+ L.addEventListener('keydown',e=>{const h=e.target.closest('[data-tdrag]');if(!h||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();e.stopPropagation();const li=h.closest('li');
+  if(e.key==='ArrowUp'){const p=li.previousElementSibling;if(p&&!p.classList.contains('done'))L.insertBefore(li,p);else return}else{const n=li.nextElementSibling;if(n&&!n.classList.contains('done'))L.insertBefore(n,li);else return}
+  const id=h.dataset.tdrag;saveTodoOrder();renderTodo();const nh=L.querySelector(`[data-tdrag="${id}"]`);if(nh)nh.focus()})}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }</script></body></html>
