@@ -175,17 +175,29 @@ let PROF=PROFS.find(x=>x.id===(lsGet(AK)||''))||PROFS[0];const AID=PROF.id,SFX=A
 const CK='workcal-cfg'+SFX,SK='workcal-cache'+SFX,DK='workcal-dirty'+SFX;
 const pColor=x=>x.color||PCOL[Math.max(0,PROFS.indexOf(x))%PCOL.length],pInit=x=>(x.name||'?').trim().slice(0,1);
 const newPid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-function saveCfg(c){cfg=c;PROF.url=c?c.url:'';PROF.key=c?c.key:'';saveProfs();if(c)lsSet(CK,JSON.stringify(c));else lsDel(CK)}
+function saveCfg(c){cfg=c;PROF.url=c?c.url:'';PROF.key=c?c.key:'';PROF.user=c&&c.user?c.user:'';saveProfs();if(c)lsSet(CK,JSON.stringify(c));else lsDel(CK)}
 async function switchProfile(id){if(id===AID){closeProf();return}if(dirty&&cfg){status('저장 중…');try{await Promise.race([push(),new Promise(r=>setTimeout(r,4000))])}catch(e){}}ssSet('workcal-picked','1');lsSet(AK,id);location.reload()}
 function norm(d){const o=Object.assign({v:1,total:15,lstart:'',lend:'',logs:{},events:[],hols:{},yhols:{},work:{},bdays:[],todos:[],updatedAt:0},d||{});for(const k of['logs','hols','yhols','work'])if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]={};for(const k of['events','bdays','todos'])if(!Array.isArray(o[k]))o[k]=[];for(const e of o.events)if(!TY[e.type])e.type='etc';return o}
-let cfg=PROF.url?{url:PROF.url,key:PROF.key}:null;
+let cfg=PROF.url?{url:PROF.url,key:PROF.key,user:PROF.user||''}:null;
 let preUrl=ssGet('workcal-preurl')||'';try{sessionStorage.removeItem('workcal-preurl')}catch(e){}
 {const m=location.hash.match(/^#connect=(.+)$/);if(m){try{const u=decodeURIComponent(m[1]);if(/^https:\/\/script\.google(usercontent)?\.com\//.test(u))preUrl=u}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
 let reloading=false;
-if(preUrl){const ex=PROFS.find(x=>x.url===preUrl);
+const okUrl=u=>/^https:\/\/script\.google(usercontent)?\.com\//.test(u||'');
+let PEND=null;try{PEND=JSON.parse(ssGet('workcal-pend')||'null')}catch(e){}try{sessionStorage.removeItem('workcal-pend')}catch(e){}
+{const h=location.hash,dec=x=>{try{return decodeURIComponent(x)}catch(e){return''}};let m;
+ if(m=h.match(/^#join=([^&]+)&c=([^&]+)$/))PEND={t:'join',url:dec(m[1]),code:dec(m[2])};
+ else if(m=h.match(/^#login=([^&]+)&n=([^&]+)$/))PEND={t:'login',url:dec(m[1]),name:dec(m[2])};
+ if(m){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+ if(PEND&&!okUrl(PEND.url))PEND=null}
+if(PEND){const ex=PEND.t==='login'&&PROFS.find(x=>x.url===PEND.url&&(x.user||'').toLowerCase()===(PEND.name||'').toLowerCase());
+ if(ex){PEND=null;if(ex.id!==AID){reloading=true;ssSet('workcal-picked','1');lsSet(AK,ex.id);location.reload()}}
+ else if(cfg){const np={id:newPid(),name:PEND.name||'새 프로필',url:'',key:''};PROFS.push(np);saveProfs();reloading=true;ssSet('workcal-pend',JSON.stringify(PEND));ssSet('workcal-picked','1');lsSet(AK,np.id);location.reload()}}
+if(preUrl){const ex=PROFS.find(x=>x.url===preUrl&&!x.user);
  if(ex){preUrl='';if(ex.id!==AID){reloading=true;ssSet('workcal-picked','1');lsSet(AK,ex.id);location.reload()}}
  else if(cfg){const np={id:newPid(),name:'새 프로필',url:'',key:''};PROFS.push(np);saveProfs();reloading=true;ssSet('workcal-preurl',preUrl);ssSet('workcal-picked','1');lsSet(AK,np.id);location.reload()}}
-const joinLink=()=>location.origin+location.pathname+'#connect='+encodeURIComponent(cfg.url);
+const appBase=()=>location.origin+location.pathname;
+const joinLink=()=>appBase()+(cfg.user?'#login='+encodeURIComponent(cfg.url)+'&n='+encodeURIComponent(cfg.user):'#connect='+encodeURIComponent(cfg.url));
+let jmode='',invLink='';
 let dirty=lsGet(DK)==='1';
 const BK='workcal-base'+SFX;let base=null;try{base=JSON.parse(lsGet(BK)||'null')}catch(e){}
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -316,16 +328,28 @@ function renderLeave(){const y=view.getFullYear(),p=period(),L=leaveIn(p);
  ${S.lstart?'<div class="row"><button class="btn sm" id="lreset">1월 1일 ~ 12월 31일 기준으로 되돌리기</button></div>':''}
  <h3>이 기간에 쓴 연차 · ${L.n}일 (남은 연차 ${S.total-L.n}일)</h3>
  ${L.out.length?L.out.map(({e,c})=>`<div class="ev"><i style="background:${TY[e.type].c}"></i><div><div class="t">${esc(e.title||TY[e.type].n)}</div><div class="m">${TY[e.type].n} · ${e.s===e.e?short(e.s):short(e.s)+' – '+short(e.e)}</div></div><b style="margin-left:auto;white-space:nowrap">${c}일</b></div>`).join(''):'<p class="empty">이 기간에 쓴 연차가 없어요.</p>'}`}
-function renderSet(){
+function renderJoin(){const j=PEND.t==='join'&&jmode!=='login';
+ $('#side').innerHTML=`<h2>${j?'업무 캘린더 시작하기':'업무 캘린더 로그인'}</h2><p class="sub">${j?'초대받은 링크로 들어오셨어요. 이름과 비밀번호만 정하면 바로 쓸 수 있어요.':'가입할 때 정한 이름과 비밀번호를 넣어 주세요.'}</p>
+ <form class="add" id="jform"><label class="full">이름<input id="jname" maxlength="20" required autocomplete="username" value="${esc(PEND.name||'')}" placeholder="예) 김민지"></label>
+ <label class="full">비밀번호${j?' (4자 이상)':''}<input id="jpw" type="password" required minlength="4" autocomplete="${j?'new-password':'current-password'}"></label>
+ ${j?'<label class="full">비밀번호 확인<input id="jpw2" type="password" required minlength="4" autocomplete="new-password"></label>':''}
+ <button class="btn pri full" type="submit">${j?'가입하고 시작하기':'로그인'}</button></form><div id="jmsg" class="sub" style="margin-top:10px"></div>
+ ${PEND.t==='join'?`<div class="row"><button class="btn sm" id="jswitch">${j?'이미 가입했어요 (로그인)':'처음이에요 (가입하기)'}</button></div>`:''}
+ <h3>알아 두세요</h3><p class="sub">기록은 초대한 사람의 구글 드라이브에 나만의 시트 파일로 저장돼요. 다른 가입자는 내 기록을 볼 수 없지만, 초대한 사람은 드라이브에서 볼 수 있어요.</p><p class="sub">다른 기기에서도 쓰려면 그 기기에서 같은 링크를 열고 로그인하세요. 비밀번호를 잊으면 초대한 사람에게 비밀번호 초기화를 부탁하세요. 기록은 그대로 남아요.</p>`}
+function invSection(){return cfg&&!cfg.user?`<h3>다른 사람 초대</h3><p class="sub">초대 링크를 받은 사람은 이름과 비밀번호만 정하면 바로 가입돼요. 그 사람의 기록은 내 구글 드라이브에 '업무 캘린더 - 이름' 시트로 따로 저장되고, 다른 가입자는 서로의 기록을 볼 수 없어요.</p>
+ <div class="row"><button class="btn" id="inv">${invLink?'새 초대 링크 만들기':'초대 링크 만들기'}</button><button class="btn sm" id="invlist">가입한 사람 보기</button></div><div id="invbox">${invLink?invBox():''}</div>`:''}
+function invBox(){return `<div class="ev" style="display:block"><div class="m" style="word-break:break-all">${esc(invLink)}</div><div class="row"><button class="btn sm" id="invcopy">링크 복사</button>${navigator.share?'<button class="btn sm" id="invshare">공유하기</button>':''}<button class="btn sm" id="invoff">가입 막기</button></div><p class="sub" style="margin:6px 0 0">새 링크를 만들거나 가입을 막으면 이 링크로는 더 이상 가입할 수 없어요. 이미 가입한 사람은 계속 쓸 수 있어요.</p></div>`}
+function renderSet(){if(PEND&&!cfg){renderJoin();return}
  $('#side').innerHTML=`<div class="row" style="margin:0 0 10px"><button class="btn sm" id="bdclose">← 달력으로</button></div><h2>구글 시트 연결</h2><p class="sub" style="margin:0 0 4px">프로필: <b>${esc(PROF.name)}</b></p>
- <p class="sub">${cfg?'연결됨 — 기록이 구글 시트에 저장되고 다른 기기와 맞춰져요.':'아직 연결 안 됨 — 지금은 이 기기에만 저장돼요.'}</p>
- <form class="add" id="cform"><label class="full">프로필 이름<input id="cname" maxlength="20" required value="${esc(PROF.name)}"></label><label class="full">Apps Script 웹 앱 주소<input id="curl" required inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(preUrl&&(!cfg||cfg.url!==preUrl)?preUrl:cfg?cfg.url:'')}"></label>
+ <p class="sub">${cfg?'연결됨 — 기록이 구글 시트에 저장되고 다른 기기와 맞춰져요.'+(cfg.user?'':''):'아직 연결 안 됨 — 지금은 이 기기에만 저장돼요.'}</p>
+ ${cfg&&cfg.user?`<div class="ev"><span class="pav" style="background:${pColor(PROF)}">${esc(pInit(PROF))}</span><div><div class="t">${esc(cfg.user)}</div><div class="m">초대받아 가입한 계정</div></div></div>`:''}<form class="add" id="cform" ${cfg&&cfg.user?'hidden':''}><label class="full">프로필 이름<input id="cname" maxlength="20" required value="${esc(PROF.name)}"></label><label class="full">Apps Script 웹 앱 주소<input id="curl" required inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(preUrl&&(!cfg||cfg.url!==preUrl)?preUrl:cfg?cfg.url:'')}"></label>
  <label class="full">비밀번호<input id="ckey" type="password" required autocomplete="current-password" value="${esc(cfg?cfg.key:'')}"></label>
  <button class="btn pri full" type="submit">연결 테스트 후 저장</button></form>
  <div id="cmsg" class="sub" style="margin-top:10px">${preUrl&&(!cfg||cfg.url!==preUrl)?'연결 링크로 주소를 채웠어요. 비밀번호만 넣고 연결하세요.':''}</div>
  ${cfg?'<div class="row"><button class="btn sm" id="csync">지금 동기화</button><button class="btn sm" id="coff">연결 끊기</button></div>':'<div class="row"><button class="btn sm" id="bdclose2">나중에 하기</button></div>'}
- ${cfg?`<h3>다른 기기 연결</h3><p class="sub">이 링크를 다른 기기에서 열면 주소가 자동으로 채워져요. 비밀번호는 들어 있지 않으니 그 기기에서 직접 넣어 주세요.</p><div class="row"><button class="btn" id="jcopy">연결 링크 복사</button>${navigator.share?'<button class="btn" id="jshare">공유하기</button>':''}</div>`:''}
+ ${cfg?`<h3>다른 기기 연결</h3><p class="sub">${cfg.user?'이 링크를 내 다른 기기에서 열고 비밀번호를 넣으면 로그인돼요.':'이 링크를 다른 기기에서 열면 주소가 자동으로 채워져요. 비밀번호는 들어 있지 않으니 그 기기에서 직접 넣어 주세요.'}</p><div class="row"><button class="btn" id="jcopy">연결 링크 복사</button>${navigator.share?'<button class="btn" id="jshare">공유하기</button>':''}</div>`:''}
  ${cfg?'':`<h3>처음 쓰시나요?</h3><p class="sub">내 기록을 저장할 구글 시트를 먼저 만들어야 해요. 10분 정도 걸려요.</p><div class="row"><a class="btn" href="setup.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">구글 시트 설정 방법 보기</a></div>`}
+ ${invSection()}
  <h3>도움말</h3><p class="sub">주소와 비밀번호는 이 기기에만 보관돼요. 기기마다 한 번씩 입력해 주세요. 앱 파일에는 기록이 들어 있지 않아서, 앱 주소가 알려져도 비밀번호 없이는 기록을 볼 수 없어요.</p>`}
 function renderExp(){const y=view.getFullYear(),m=view.getMonth()+1;
  $('#side').innerHTML=`<div class="row" style="margin:0 0 10px"><button class="btn sm" id="bdclose">← 달력으로</button></div><h2>내보내기·백업</h2><p class="sub">업무일지 ${Object.keys(S.logs).length}일 · 일정 ${S.events.length}개 · 생일 ${S.bdays.length}명</p>
@@ -408,9 +432,9 @@ function pick(k){commitDraft(false);sel=k;armed=null;editing=null;smode='day';be
  try{location.replace('#d'+k.replace(/-/g,''))}catch(e){}render();if(innerWidth<=980)$('#side').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
 function commitDraft(now){const t=drafts[sel];if(t==null)return false;delete drafts[sel];const v=t.trim();if(v===(S.logs[sel]||''))return false;if(v)S.logs[sel]=v;else delete S.logs[sel];persist(now);return true}
 let pt,busy=false;
-async function api(body,c){c=c||cfg;const res=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:c.key},body))});if(!res.ok)throw new Error('http');const j=await res.json();if(!j.ok)throw new Error(j.error||'error');return j}
+async function api(body,c){c=c||cfg;const res=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:c.key},c.user?{user:c.user}:{},body))});if(!res.ok)throw new Error('http');const j=await res.json();if(!j.ok)throw new Error(j.error||'error');return j}
 const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
-function errMsg(e){const m=String(e&&e.message||e);if(m==='bad_key')return'비밀번호가 맞지 않아요';if(m==='no_password')return'Apps Script 코드에 비밀번호를 정해 주세요';if(!navigator.onLine)return'인터넷 연결 없음';return/fetch|network|load failed|http|json|token/i.test(m)?'시트에 연결할 수 없어요':'시트 저장 실패'}
+function errMsg(e){const m=String(e&&e.message||e);if(m==='bad_key')return'비밀번호가 맞지 않아요';if(m==='bad_login')return'이름 또는 비밀번호가 맞지 않아요';if(m==='bad_invite')return'초대 링크가 만료됐거나 잘못됐어요. 초대한 사람에게 새 링크를 받아 주세요';if(m==='name_taken')return'이미 가입된 이름이에요. 가입한 적이 있다면 아래 \'이미 가입했어요\'를 눌러 로그인하세요';if(m==='short_pw')return'비밀번호는 4자 이상으로 정해 주세요';if(m==='bad_name')return'이름은 1~20자로 적어 주세요';if(m==='no_password')return'Apps Script 코드에 비밀번호를 정해 주세요';if(!navigator.onLine)return'인터넷 연결 없음';return/fetch|network|load failed|http|json|token/i.test(m)?'시트에 연결할 수 없어요':'시트 저장 실패'}
 function persist(){S.updatedAt=Date.now();lsSet(SK,JSON.stringify(S));dirty=true;lsSet(DK,'1');if(!cfg){status('이 기기에만 저장됨');return}status('저장 중…');clearTimeout(pt);pt=setTimeout(push,800)}
 async function push(){if(!cfg||!dirty)return;if(busy){clearTimeout(pt);pt=setTimeout(push,800);return}busy=true;const snap=S.updatedAt,mine=clone(S);
  try{let out=mine,merged=false;
@@ -465,6 +489,16 @@ document.addEventListener('click',e=>{const dd=e.target.closest('[data-dd]');if(
  else if(t.dataset.bedit){commitDraft(false);smode='bd';bedit=t.dataset.bedit;armed=null;renderSide();$('#bfh').scrollIntoView({block:'start'});$('#bn').focus({preventScroll:true})}
  else if(t.id==='bcancel'){bedit=null;renderSide()}
  else if(t.id==='conn'){commitDraft(false);smode='set';renderSide();if(innerWidth<=980)$('#side').scrollIntoView()}
+ else if(t.id==='jswitch'){jmode=jmode==='login'?'':'login';renderSide()}
+ else if(t.id==='inv'){const code=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,6),bx=$('#invbox');bx.innerHTML='<p class="sub">만드는 중…</p>';
+  api({action:'setInvite',code}).then(()=>{invLink=appBase()+'#join='+encodeURIComponent(cfg.url)+'&c='+code;renderSide();navigator.clipboard&&navigator.clipboard.writeText(invLink).then(()=>toast('초대 링크를 복사했어요'),()=>{})}).catch(er=>{bx.innerHTML=`<p class="sub" style="color:var(--accInk)">${esc(errMsg(er))}. 시트 코드가 최신 버전인지 확인해 주세요.</p>`})}
+ else if(t.id==='invcopy'){navigator.clipboard.writeText(invLink).then(()=>toast('초대 링크를 복사했어요'),()=>toast('복사가 막혀 있는 환경이에요'))}
+ else if(t.id==='invshare'){navigator.share({title:'업무 캘린더 초대',text:'업무 캘린더에 초대해요. 링크를 열고 이름과 비밀번호를 정하면 돼요.',url:invLink}).catch(()=>{})}
+ else if(t.id==='invoff'){api({action:'setInvite',code:''}).then(()=>{invLink='';renderSide();toast('가입을 막았어요. 이미 가입한 사람은 계속 쓸 수 있어요')}).catch(er=>toast(errMsg(er)))}
+ else if(t.id==='invlist'){const bx=$('#invbox');bx.innerHTML='<p class="sub">불러오는 중…</p>';
+  api({action:'users'}).then(j=>{if(!Array.isArray(j.users)){bx.innerHTML='<p class="sub" style="color:var(--accInk)">시트 코드를 새 버전으로 배포해야 이 기능을 쓸 수 있어요.</p>';return}
+   bx.innerHTML=(j.users.length?j.users.map(u=>`<div class="ev"><i style="background:var(--mute)"></i><div><div class="t">${esc(u.name)}</div><div class="m">${esc((u.created||'').slice(0,10))} 가입 · ${/^https:\/\//.test(u.sheet)?`<a href="${esc(u.sheet)}" target="_blank" rel="noopener">시트 열기</a>`:''}</div></div><button class="btn sm" data-ureset="${esc(u.name)}">비밀번호 초기화</button></div>`).join(''):'<p class="empty">아직 가입한 사람이 없어요.</p>')+`<p class="sub" style="margin-top:6px">비밀번호 초기화를 누르면 그 사람이 같은 이름으로 다시 가입할 수 있어요. 기록은 그대로 이어져요. ${j.invite?'':'지금은 가입이 막혀 있어서, 초기화 후 새 초대 링크도 보내 주세요.'}</p>`}).catch(er=>{bx.innerHTML=`<p class="sub" style="color:var(--accInk)">${esc(errMsg(er))}</p>`})}
+ else if(t.dataset.ureset){const n=t.dataset.ureset;if(armed!=='u'+n){armed='u'+n;t.textContent='정말 초기화';return}armed=null;api({action:'resetUser',name:n}).then(()=>{toast(n+' 님이 다시 가입할 수 있어요');$('#invlist').click()}).catch(er=>toast(errMsg(er)))}
  else if(t.id==='jcopy'){navigator.clipboard.writeText(joinLink()).then(()=>toast('연결 링크를 복사했어요'),()=>toast('복사가 막혀 있는 환경이에요'))}
  else if(t.id==='jshare'){navigator.share({title:'업무 캘린더 연결',url:joinLink()}).catch(()=>{})}
  else if(t.id==='lper'){commitDraft(false);smode='leave';renderSide();if(innerWidth<=980)$('#side').scrollIntoView()}
@@ -506,7 +540,13 @@ document.addEventListener('change',e=>{const tg=e.target;
  if(e.target.id==='rsfile'&&e.target.files[0]){e.target.files[0].text().then(readBackup,()=>{restore={err:'파일을 읽지 못했어요.'};showRestore()});return}
  if(e.target.id==='total'){const v=parseFloat(e.target.value);if(!isNaN(v)&&v>=0){S.total=v;persist();renderTop()}}});
 document.addEventListener('focusout',e=>{if(e.target.id==='log'&&drafts[sel]!=null&&!(e.relatedTarget&&e.relatedTarget.id==='save')){if(commitDraft(false))renderGrid()}});
-document.addEventListener('submit',e=>{if(e.target.id==='paddf'){e.preventDefault();const n=$('#pname').value.trim();if(!n)return;const np={id:newPid(),name:n,url:'',key:'',color:ncol||undefined};PROFS.push(np);saveProfs();switchProfile(np.id);return}
+document.addEventListener('submit',e=>{if(e.target.id==='jform'){e.preventDefault();const j=PEND.t==='join'&&jmode!=='login',name=$('#jname').value.trim(),pw=$('#jpw').value,msg=$('#jmsg');
+  if(!name){msg.textContent='이름을 적어 주세요.';return}if(pw.length<4){msg.textContent='비밀번호는 4자 이상으로 정해 주세요.';return}if(j&&pw!==$('#jpw2').value){msg.textContent='비밀번호 확인이 달라요.';return}
+  const c={url:PEND.url,key:pw,user:name};msg.textContent=j?'가입하는 중… (처음엔 10초 정도 걸릴 수 있어요)':'로그인하는 중…';
+  (j?api({action:'register',invite:PEND.code},c):api({action:'load'},c)).then(res=>{const rn=res.user||name;c.user=rn;PROF.name=rn;saveCfg(c);PEND=null;jmode='';const remote=norm(res.state);
+   if(!hasData(remote)&&hasData(S)){dirty=true;lsSet(DK,'1');push()}else{adopt(remote);setBase(remote);status('구글 시트와 동기화됨 '+hhmm())}
+   smode='day';render();toast(j?rn+' 님, 가입을 환영해요':rn+' 님, 로그인했어요')}).catch(er=>{msg.textContent=errMsg(er)});return}
+ if(e.target.id==='paddf'){e.preventDefault();const n=$('#pname').value.trim();if(!n)return;const np={id:newPid(),name:n,url:'',key:'',color:ncol||undefined};PROFS.push(np);saveProfs();switchProfile(np.id);return}
  if(e.target.id==='tform'){e.preventDefault();const i=$('#tnew'),v=i.value.trim();if(!v)return;S.todos.unshift({id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:v,done:false,at:today});i.value='';persist();renderTodo();i.focus();return}
  if(e.target.id==='lform'){e.preventDefault();const a=$('#ls').value,b=$('#le').value,tt=parseFloat($('#lt').value);
   if(!a||!b||b<a){toast('끝 날짜가 시작 날짜보다 뒤여야 해요');return}if(isNaN(tt)||tt<0){toast('연차 일수를 확인해 주세요');return}
@@ -538,9 +578,10 @@ document.addEventListener('keydown',e=>{const pp=$('#ppop');if(pp&&!pp.hidden){i
  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){view=new Date(view.getFullYear(),view.getMonth()+(e.key==='ArrowLeft'?-1:1),1);renderTop();renderGrid()}});
 addEventListener('hashchange',()=>{const m=location.hash.match(/^#d(\d{4})(\d\d)(\d\d)$/);if(m){const k=m[1]+'-'+m[2]+'-'+m[3];if(k!==sel)pick(k)}});
-if(!cfg||(preUrl&&cfg.url!==preUrl))smode='set';
+if(!cfg||(preUrl&&cfg.url!==preUrl)||PEND)smode='set';
 renderProfChip();
-render();status(cfg?'동기화하는 중…':'이 기기에만 저장됨');if(!reloading){pull();if(PROFS.length>1&&lsGet('workcal-askprof')!=='0'&&!ssGet('workcal-picked')&&!preUrl)openProf()}
+render();status(cfg?'동기화하는 중…':'이 기기에만 저장됨');if(!reloading){pull();if(PROFS.length>1&&lsGet('workcal-askprof')!=='0'&&!ssGet('workcal-picked')&&!preUrl&&!PEND)openProf()}
+if(PEND&&!reloading&&innerWidth<=980)setTimeout(()=>{const sd=$('#side');if(sd)sd.scrollIntoView();const i=$('#jname');if(i&&!i.value)i.focus({preventScroll:true})},300);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 addEventListener('online',()=>{if(dirty)push();else pull()});
 addEventListener('focus',()=>{if(Date.now()-lastPull>5000)pull()});
