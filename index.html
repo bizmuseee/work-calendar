@@ -78,7 +78,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nlist li.drag{background:var(--nyd);box-shadow:0 6px 16px rgba(0,0,0,.18);border-radius:6px;position:relative;z-index:2}.nlist li.drag .tdrag{cursor:grabbing;opacity:.9}
 .nlist li{display:flex;align-items:center;gap:6px;padding:2px 0;border-bottom:1px dashed rgba(0,0,0,.12)}
 .nlist input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0 2px;flex:none;accent-color:var(--acc)}
-.nlist input.tt{flex:1;min-height:34px;border:0;background:transparent;color:inherit;padding:0 2px;font-size:15px;width:auto}
+.nlist input.tt{flex:1;min-height:34px;border:0;background:transparent;color:inherit;padding:0 2px;font-size:15px;width:auto;text-overflow:ellipsis}
 .nlist input.tt:focus-visible{outline:none;background:rgba(255,255,255,.35)}
 .nlist li.done input.tt{text-decoration:line-through;opacity:.55}
 .nlist li .nbtn{width:28px;height:28px;font-size:16px;opacity:.45}.nlist li:hover .nbtn,.nlist li .nbtn:focus-visible{opacity:1}
@@ -409,8 +409,13 @@ function openSearch(){const p=$('#spop');p.hidden=false;renderSearch();const i=$
 function closeSearch(){$('#spop').hidden=true;const b=$('#sbtn');if(b)b.focus()}
 const NK='workcal-note';let NS={open:false,min:false};try{NS=Object.assign(NS,JSON.parse(lsGet(NK)||'{}'))}catch(e){}
 const saveNS=()=>lsSet(NK,JSON.stringify(NS));
+const fitCtx=document.createElement('canvas').getContext('2d'),TT_MAX=15,TT_MIN=9;
+function fitTT(i){const cs=getComputedStyle(i),avail=i.clientWidth-parseFloat(cs.paddingLeft||0)-parseFloat(cs.paddingRight||0)-2;if(!(avail>0))return;
+ fitCtx.font=`${cs.fontStyle} ${cs.fontWeight} ${TT_MAX}px ${cs.fontFamily}`;const w=fitCtx.measureText(i.value||'').width;
+ const fs=w>avail?Math.max(TT_MIN,Math.floor(TT_MAX*avail/w*10)/10):TT_MAX;i.style.fontSize=fs+'px'}
+function fitAll(){for(const i of document.querySelectorAll('#nlist input.tt'))fitTT(i)}
 function placeNote(){const n=$('#note');if(!n)return;n.hidden=!NS.open;n.classList.toggle('min',!!NS.min);$('#todo').setAttribute('aria-pressed',NS.open?'true':'false');$('#tmin').textContent=NS.min?'▢':'–';$('#tmin').setAttribute('aria-label',NS.min?'펼치기':'접기');
- if(innerWidth>600){if(NS.w)n.style.width=NS.w+'px';if(NS.h&&!NS.min)n.style.height=NS.h+'px';if(NS.x!=null){const x=Math.min(Math.max(0,NS.x),innerWidth-120),y=Math.min(Math.max(0,NS.y),innerHeight-46);n.style.left=x+'px';n.style.top=y+'px';n.style.right='auto';n.style.bottom='auto'}}}
+ if(innerWidth>600){if(NS.w)n.style.width=NS.w+'px';if(NS.h&&!NS.min)n.style.height=NS.h+'px';if(NS.x!=null){const x=Math.min(Math.max(0,NS.x),innerWidth-120),y=Math.min(Math.max(0,NS.y),innerHeight-46);n.style.left=x+'px';n.style.top=y+'px';n.style.right='auto';n.style.bottom='auto'}};requestAnimationFrame(fitAll)}
 const doneOn=k=>S.todos.filter(x=>x.done&&x.doneAt===k);
 function openDD(el){const k=el.dataset.dd,list=doneOn(k),p=$('#ddp');if(!list.length)return;
  p.innerHTML=`<div class="ddh">${fmt(k)} 완료한 일 · ${list.length}개</div><ul>${list.map(x=>`<li><span class="ddc">✓</span><span>${esc(x.t)}</span></li>`).join('')}</ul>`;
@@ -428,8 +433,8 @@ function openProf(){pmode='';armed=null;$('#ppop').hidden=false;renderProf()}
 function closeProf(){$('#ppop').hidden=true;pmode=''}
 function renderTodo(){const vis=S.todos.filter(x=>!x.arch),open=vis.filter(x=>!x.done).length,done=vis.length-open;$('#tcnt').textContent=open||'';const nc=$('#ncount');if(nc)nc.textContent=open?open+'개 남음':'';
  const list=[...vis.filter(x=>!x.done).sort((a,b)=>(a.o||0)-(b.o||0)),...vis.filter(x=>x.done).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''))];
- $('#nlist').innerHTML=list.length?list.map(x=>`<li class="${x.done?'done':''}" data-tid="${x.id}">${x.done?'<span class="tdrag off"></span>':`<span class="tdrag" data-tdrag="${x.id}" tabindex="0" role="button" aria-label="순서 바꾸기 (위아래 화살표)" title="끌어서 순서 바꾸기">⠿</span>`}<input type="checkbox" data-tchk="${x.id}" ${x.done?'checked':''} aria-label="완료"><input class="tt" data-tedit="${x.id}" value="${esc(x.t)}" maxlength="200" aria-label="할 일">${x.done&&x.doneAt?`<span class="tdate" title="${x.doneAt} 완료">${+x.doneAt.slice(5,7)}/${+x.doneAt.slice(8)} 완료</span>`:''}<button class="nbtn" data-tdel="${x.id}" aria-label="삭제" title="삭제">×</button></li>`).join(''):'<li class="nempty">할 일이 없어요. 위 칸에 적고 Enter를 누르세요.</li>';
- $('#nfoot').innerHTML=done?`<span>완료 ${done}개</span><button id="tclear" title="메모에서만 치우고, 달력의 노란 점에는 남아요">완료한 항목 치우기</button>`:''}
+ $('#nlist').innerHTML=list.length?list.map(x=>`<li class="${x.done?'done':''}" data-tid="${x.id}">${x.done?'<span class="tdrag off"></span>':`<span class="tdrag" data-tdrag="${x.id}" tabindex="0" role="button" aria-label="순서 바꾸기 (위아래 화살표)" title="끌어서 순서 바꾸기">⠿</span>`}<input type="checkbox" data-tchk="${x.id}" ${x.done?'checked':''} aria-label="완료"><input class="tt" data-tedit="${x.id}" value="${esc(x.t)}" title="${esc(x.t)}" maxlength="200" aria-label="할 일">${x.done&&x.doneAt?`<span class="tdate" title="${x.doneAt} 완료">${+x.doneAt.slice(5,7)}/${+x.doneAt.slice(8)} 완료</span>`:''}<button class="nbtn" data-tdel="${x.id}" aria-label="삭제" title="삭제">×</button></li>`).join(''):'<li class="nempty">할 일이 없어요. 위 칸에 적고 Enter를 누르세요.</li>';
+ requestAnimationFrame(fitAll);$('#nfoot').innerHTML=done?`<span>완료 ${done}개</span><button id="tclear" title="메모에서만 치우고, 달력의 노란 점에는 남아요">완료한 항목 치우기</button>`:''}
 function render(){bcache={};renderTop();renderGrid();renderSide();renderNext();renderTodo()}
 function pick(k){commitDraft(false);sel=k;armed=null;editing=null;smode='day';bedit=null;bpre=null;const d=parse(k);if(d.getMonth()!==view.getMonth()||d.getFullYear()!==view.getFullYear()){view=new Date(d.getFullYear(),d.getMonth(),1)}
  try{location.replace('#d'+k.replace(/-/g,''))}catch(e){}render();if(innerWidth<=980)$('#side').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
@@ -525,6 +530,7 @@ document.addEventListener('click',e=>{const dd=e.target.closest('[data-dd]');if(
 });
 document.addEventListener('mousedown',e=>{if(e.target.id==='spop')closeSearch();if(e.target.id==='ppop'){ssSet('workcal-picked','1');closeProf()}});
 document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset&&t.dataset.tedit){fitTT(t);t.title=t.value;return}
  if(t.id==='log'){drafts[sel]=t.value;const d=$('#dirty');if(d)d.textContent=t.value.trim()!==(S.logs[sel]||'')?'저장 안 됨':''}
  else if(t.id==='q'){q=t.value.trim();renderSearch()}
  else if(t.name==='type'){type=t.value;const p=$('#ttl');if(p)p.placeholder=type==='leave'?'예) 개인 연차':type==='event'?'예) 창립기념 행사':'제목 (선택)'}
@@ -597,7 +603,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
  h.addEventListener('pointermove',e=>{if(!d)return;const x=Math.min(Math.max(0,e.clientX-d.dx),innerWidth-120),y=Math.min(Math.max(0,e.clientY-d.dy),innerHeight-46);n.style.left=x+'px';n.style.top=y+'px';n.style.right='auto';n.style.bottom='auto';NS.x=x;NS.y=y});
  h.addEventListener('pointerup',()=>{if(d){d=null;saveNS()}});
  h.addEventListener('dblclick',e=>{if(!e.target.closest('button')){NS.min=!NS.min;saveNS();placeNote()}});
- if(window.ResizeObserver){let rt;const ro=new ResizeObserver(()=>{if(n.hidden||NS.min||innerWidth<=600)return;clearTimeout(rt);rt=setTimeout(()=>{NS.w=Math.round(n.offsetWidth);NS.h=Math.round(n.offsetHeight);saveNS()},300)});ro.observe(n)}
+ if(window.ResizeObserver){let rt;const ro=new ResizeObserver(()=>{requestAnimationFrame(fitAll);if(n.hidden||NS.min||innerWidth<=600)return;clearTimeout(rt);rt=setTimeout(()=>{NS.w=Math.round(n.offsetWidth);NS.h=Math.round(n.offsetHeight);saveNS()},300)});ro.observe(n)}
  addEventListener('resize',()=>{placeNote();closeDD()});addEventListener('scroll',closeDD,true);placeNote()}
 function saveTodoOrder(){const ids=[...document.querySelectorAll('#nlist li[data-tid]:not(.done)')].map(li=>li.dataset.tid);let ch=false;ids.forEach((id,i)=>{const x=S.todos.find(y=>y.id===id);if(x&&x.o!==i){x.o=i;ch=true}});if(ch)persist()}
 {const L=$('#nlist');let drag=null;
@@ -610,5 +616,6 @@ function saveTodoOrder(){const ids=[...document.querySelectorAll('#nlist li[data
  L.addEventListener('keydown',e=>{const h=e.target.closest('[data-tdrag]');if(!h||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();e.stopPropagation();const li=h.closest('li');
   if(e.key==='ArrowUp'){const p=li.previousElementSibling;if(p&&!p.classList.contains('done'))L.insertBefore(li,p);else return}else{const n=li.nextElementSibling;if(n&&!n.classList.contains('done'))L.insertBefore(n,li);else return}
   const id=h.dataset.tdrag;saveTodoOrder();renderTodo();const nh=L.querySelector(`[data-tdrag="${id}"]`);if(nh)nh.focus()})}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitAll);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }</script></body></html>
